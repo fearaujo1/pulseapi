@@ -107,6 +107,9 @@ public class UsuarioService {
                          */
                         .primeiroAcesso(false)
 
+                        // Somente o usuário criado pelo setup é protegido.
+                        .usuarioSistema(false)
+
                         .turnos(turnos)
                         .build();
 
@@ -152,6 +155,8 @@ public class UsuarioService {
     ) {
         Usuario usuario =
                 buscarEntidade(id);
+
+        validarUsuarioAlteravel(usuario);
 
         String email =
                 normalizarEmail(
@@ -263,6 +268,8 @@ public class UsuarioService {
         Usuario usuario =
                 buscarEntidade(id);
 
+        validarUsuarioAlteravel(usuario);
+
         usuario.setStatus(
                 dto.getStatus()
         );
@@ -270,24 +277,6 @@ public class UsuarioService {
         return toResponseDTO(
                 usuarioRepository.save(usuario)
         );
-    }
-
-    // =========================================================
-    // EXCLUSÃO LÓGICA
-    // =========================================================
-
-    @Transactional
-    public void deletar(
-            Long id
-    ) {
-        Usuario usuario =
-                buscarEntidade(id);
-
-        usuario.setStatus(
-                StatusUsuario.INATIVO
-        );
-
-        usuarioRepository.save(usuario);
     }
 
     // =========================================================
@@ -334,6 +323,18 @@ public class UsuarioService {
                                         + id
                         )
                 );
+    }
+
+    private void validarUsuarioAlteravel(
+            Usuario usuario
+    ) {
+        if (Boolean.TRUE.equals(
+                usuario.getUsuarioSistema()
+        )) {
+            throw new BusinessException(
+                    "O Administrador principal é uma conta protegida e não pode ser alterado ou inativado."
+            );
+        }
     }
 
     // =========================================================
@@ -405,7 +406,10 @@ public class UsuarioService {
                 turnos,
 
                 usuario.getDataCadastro(),
-                usuario.getUltimaAtualizacao()
+                usuario.getUltimaAtualizacao(),
+                Boolean.TRUE.equals(
+                        usuario.getUsuarioSistema()
+                )
         );
     }
 }

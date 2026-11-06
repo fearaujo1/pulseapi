@@ -1,8 +1,8 @@
 import {
     KeyRound,
+    LockKeyhole,
     Pencil,
     Power,
-    Trash2,
     Users,
 } from "lucide-react";
 
@@ -19,7 +19,6 @@ import {
     TableActions,
     TablePrimaryText,
     TableSecondaryText,
-    TableText,
 } from "../common/table/index.js";
 
 function UserTable({
@@ -28,18 +27,15 @@ function UserTable({
                        onEdit,
                        onResetPassword,
                        onToggleStatus,
-                       onDelete,
                        actionLoading = false,
                        canEdit = false,
                        canResetPassword = false,
                        canToggleStatus = false,
-                       canDelete = false,
                    }) {
     const possuiAcoes =
         canEdit ||
         canResetPassword ||
-        canToggleStatus ||
-        canDelete;
+        canToggleStatus;
 
     const columns = [
         {
@@ -58,7 +54,17 @@ function UserTable({
                         </TablePrimaryText>
 
                         <TableSecondaryText>
-                            ID #{usuario.id}
+                            <span className="inline-flex items-center gap-1">
+                                ID #{usuario.id}
+
+                                {usuario.usuarioSistema && (
+                                    <>
+                                        <span aria-hidden="true">•</span>
+                                        <LockKeyhole size={10} />
+                                        Conta protegida
+                                    </>
+                                )}
+                            </span>
                         </TableSecondaryText>
                     </div>
                 </div>
@@ -83,6 +89,7 @@ function UserTable({
         {
             key: "perfil",
             header: "Perfil",
+            width: "10rem",
             render: (usuario) => (
                 <StatusBadge
                     status={usuario.perfil}
@@ -101,26 +108,18 @@ function UserTable({
         {
             key: "status",
             header: "Status",
-            render: (usuario) => (
-                <StatusBadge
-                    status={usuario.ativo ? "ATIVO" : "INATIVO"}
-                    statusMap={usuarioStatusMap}
-                    showDot
-                />
-            ),
-        },
-        {
-            key: "atualizadoEm",
-            header: "Atualização",
-            width: "10rem",
-            render: (usuario) => (
-                <TableText className="whitespace-nowrap">
-                    {formatarDataHora(
-                        usuario.atualizadoEm ??
-                        usuario.criadoEm
-                    )}
-                </TableText>
-            ),
+            width: "9rem",
+            render: (usuario) => {
+                const ativo = usuarioEstaAtivo(usuario);
+
+                return (
+                    <StatusBadge
+                        status={ativo ? "ATIVO" : "INATIVO"}
+                        statusMap={usuarioStatusMap}
+                        showDot
+                    />
+                );
+            },
         },
     ];
 
@@ -129,69 +128,62 @@ function UserTable({
             key: "acoes",
             header: "Ações",
             align: "right",
-            width: "10rem",
-            render: (usuario) => (
-                <TableActions>
-                    {canEdit && (
-                        <TableActionButton
-                            title="Editar usuário"
-                            aria-label={`Editar ${usuario.nome}`}
-                            disabled={actionLoading}
-                            onClick={() => onEdit?.(usuario)}
-                        >
-                            <Pencil size={14} />
-                        </TableActionButton>
-                    )}
+            width: "11rem",
+            render: (usuario) => {
+                const ativo = usuarioEstaAtivo(usuario);
 
-                    {canResetPassword && (
-                        <TableActionButton
-                            title="Redefinir senha"
-                            aria-label={`Redefinir senha de ${usuario.nome}`}
-                            variant="primary"
-                            disabled={actionLoading}
-                            onClick={() =>
-                                onResetPassword?.(usuario)
-                            }
-                        >
-                            <KeyRound size={14} />
-                        </TableActionButton>
-                    )}
+                return (
+                    <TableActions>
+                        {canEdit && !usuario.usuarioSistema && (
+                            <TableActionButton
+                                title="Editar usuário"
+                                aria-label={`Editar ${usuario.nome}`}
+                                disabled={actionLoading}
+                                onClick={() => onEdit?.(usuario)}
+                            >
+                                <Pencil size={14} />
+                            </TableActionButton>
+                        )}
 
-                    {canToggleStatus && (
-                        <TableActionButton
-                            title={
-                                usuario.ativo
-                                    ? "Inativar usuário"
-                                    : "Ativar usuário"
-                            }
-                            aria-label={
-                                usuario.ativo
-                                    ? `Inativar ${usuario.nome}`
-                                    : `Ativar ${usuario.nome}`
-                            }
-                            variant="warning"
-                            disabled={actionLoading}
-                            onClick={() =>
-                                onToggleStatus?.(usuario)
-                            }
-                        >
-                            <Power size={14} />
-                        </TableActionButton>
-                    )}
+                        {canResetPassword && (
+                            <TableActionButton
+                                title="Redefinir senha"
+                                aria-label={`Redefinir senha de ${usuario.nome}`}
+                                variant="primary"
+                                disabled={actionLoading}
+                                onClick={() =>
+                                    onResetPassword?.(usuario)
+                                }
+                            >
+                                <KeyRound size={14} />
+                            </TableActionButton>
+                        )}
 
-                    {canDelete && (
-                        <TableActionButton
-                            title="Excluir usuário"
-                            aria-label={`Excluir ${usuario.nome}`}
-                            variant="danger"
-                            disabled={actionLoading}
-                            onClick={() => onDelete?.(usuario)}
-                        >
-                            <Trash2 size={14} />
-                        </TableActionButton>
-                    )}
-                </TableActions>
-            ),
+                        {canToggleStatus && !usuario.usuarioSistema && (
+                            <TableActionButton
+                                title={
+                                    ativo
+                                        ? "Inativar usuário"
+                                        : "Ativar usuário"
+                                }
+                                aria-label={
+                                    ativo
+                                        ? `Inativar ${usuario.nome}`
+                                        : `Ativar ${usuario.nome}`
+                                }
+                                variant="warning"
+                                disabled={actionLoading}
+                                onClick={() =>
+                                    onToggleStatus?.(usuario)
+                                }
+                            >
+                                <Power size={14} />
+                            </TableActionButton>
+                        )}
+
+                    </TableActions>
+                );
+            },
         });
     }
 
@@ -250,6 +242,14 @@ function Turnos({ turnos = [] }) {
     );
 }
 
+function usuarioEstaAtivo(usuario) {
+    if (typeof usuario?.ativo === "boolean") {
+        return usuario.ativo;
+    }
+
+    return usuario?.status === "ATIVO";
+}
+
 function getInitials(nome) {
     if (!nome) {
         return "?";
@@ -259,25 +259,10 @@ function getInitials(nome) {
         .trim()
         .split(/\s+/)
         .slice(0, 2)
-        .map((parte) => parte.charAt(0).toUpperCase())
+        .map((parte) =>
+            parte.charAt(0).toUpperCase()
+        )
         .join("");
-}
-
-function formatarDataHora(valor) {
-    if (!valor) {
-        return "—";
-    }
-
-    const data = new Date(valor);
-
-    if (Number.isNaN(data.getTime())) {
-        return "—";
-    }
-
-    return new Intl.DateTimeFormat("pt-BR", {
-        dateStyle: "short",
-        timeStyle: "short",
-    }).format(data);
 }
 
 export default UserTable;

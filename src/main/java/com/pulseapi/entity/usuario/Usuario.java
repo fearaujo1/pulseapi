@@ -52,6 +52,17 @@ public class Usuario implements UserDetails {
     @Column(name = "primeiro_acesso", nullable = false)
     private Boolean primeiroAcesso;
 
+    /**
+     * Identifica a conta administrativa criada durante o setup inicial.
+     * Essa conta não pode ter seus dados, perfil ou status alterados.
+     *
+     * A coluna permanece nullable para permitir a atualização de bancos
+     * existentes. Registros antigos com NULL são tratados como false.
+     */
+    @Builder.Default
+    @Column(name = "usuario_sistema")
+    private Boolean usuarioSistema = false;
+
     @Column(name = "data_cadastro")
     private LocalDateTime dataCadastro;
 
@@ -92,13 +103,17 @@ public class Usuario implements UserDetails {
         if (this.primeiroAcesso == null) {
             this.primeiroAcesso = true;
         }
+
+        if (this.usuarioSistema == null) {
+            this.usuarioSistema = false;
+        }
     }
 
     @PreUpdate
     public void preUpdate() {
         this.ultimaAtualizacao = LocalDateTime.now();
     }
-    
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + this.perfil.getNome()));

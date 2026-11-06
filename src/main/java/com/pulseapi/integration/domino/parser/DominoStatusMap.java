@@ -40,6 +40,12 @@ public class DominoStatusMap {
                     Map.entry("018", "Bolsa de tinta normal"),
                     Map.entry("118", "Bolsa de tinta vazia"),
 
+                    /*
+                     * A AX150i utilizada nos testes envia 199 quando o
+                     * consumível de tinta é retirado da impressora.
+                     */
+                    Map.entry("199", "Consumível de tinta ausente"),
+
                     Map.entry("020", "Monitor de tinta normal"),
                     Map.entry("221", "Viscosidade fora da faixa normal"),
                     Map.entry("222", "Tempo limite do viscosímetro excedido"),

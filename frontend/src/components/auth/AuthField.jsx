@@ -73,4 +73,4 @@ function AuthField({
     );
 }
 
-export default AuthField;
+export { default } from "../common/FloatingInput.jsx";

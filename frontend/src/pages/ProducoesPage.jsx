@@ -1,16 +1,51 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
-import { ChevronDown, ClipboardCheck,ClipboardList, Clock3, History, Plus, Radio, Search, Wrench, X } from "lucide-react";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
+
+import {
+    ClipboardCheck,
+    ClipboardList,
+    Clock3,
+    History,
+    Plus,
+    Radio,
+    Search,
+    Wrench,
+    X,
+} from "lucide-react";
+
 import toast from "react-hot-toast";
-import { useAuth } from "../contexts/AuthContext.jsx";
-import { ACOES, podeExecutar } from "../config/accessControl.js";
+
+import {
+    useAuth,
+} from "../contexts/AuthContext.jsx";
+
+import {
+    ACOES,
+    podeExecutar,
+} from "../config/accessControl.js";
+
+import {
+    producaoStatusMap,
+} from "../config/statusMaps.js";
+
 import Topbar from "../components/layout/Topbar.jsx";
 import ProducoesTable from "../components/production/ProducoesTable.jsx";
 import ProducaoFormModal from "../components/production/ProducaoFormModal.jsx";
 import ProducaoDetalhesModal from "../components/production/ProducaoDetalhesModal.jsx";
-import { producaoStatusMap } from "../config/statusMaps.js";
-import { producaoService } from "../services/producaoService.js";
 import SummaryCard from "../components/common/SummaryCard.jsx";
 import Pagination from "../components/common/Pagination.jsx";
+import FloatingInput from "../components/common/FloatingInput.jsx";
+import FloatingSelect from "../components/common/FloatingSelect.jsx";
+import SelectButton from "../components/common/SelectButton.jsx";
+
+import {
+    producaoService,
+} from "../services/producaoService.js";
+
 import usePagination from "../hooks/usePagination.js";
 
 const STATUS_FINALIZADOS = [
@@ -18,100 +53,117 @@ const STATUS_FINALIZADOS = [
     "CANCELADA",
 ];
 
+const VISUALIZACAO_OPTIONS = [
+    {
+        value: "ATIVAS",
+        label: "Produções atuais",
+        icon: Clock3,
+    },
+    {
+        value: "HISTORICO",
+        label: "Histórico",
+        icon: History,
+    },
+];
+
 function ProducoesPage() {
     const { usuario } = useAuth();
 
-    const podeCriar = podeExecutar(
-        usuario?.perfil,
-        ACOES.PRODUCAO_CRIAR
-    );
+    const podeCriar =
+        podeExecutar(
+            usuario?.perfil,
+            ACOES.PRODUCAO_CRIAR
+        );
 
-    const [producoes, setProducoes] =
-        useState([]);
+    const [
+        producoes,
+        setProducoes,
+    ] = useState([]);
 
-    const [loading, setLoading] =
-        useState(true);
+    const [
+        loading,
+        setLoading,
+    ] = useState(true);
 
-    const [refreshing, setRefreshing] =
-        useState(false);
+    const [
+        busca,
+        setBusca,
+    ] = useState("");
 
-    const [busca, setBusca] =
-        useState("");
+    const [
+        status,
+        setStatus,
+    ] = useState("");
 
-    const [status, setStatus] =
-        useState("");
+    const [
+        isFormOpen,
+        setIsFormOpen,
+    ] = useState(false);
 
-    const [isFormOpen, setIsFormOpen] =
-        useState(false);
+    const [
+        submitLoading,
+        setSubmitLoading,
+    ] = useState(false);
 
-    const [submitLoading, setSubmitLoading] =
-        useState(false);
-
-    const [visualizacao, setVisualizacao] =
-        useState("ATIVAS");
+    const [
+        visualizacao,
+        setVisualizacao,
+    ] = useState("ATIVAS");
 
     const [
         producaoSelecionadaId,
         setProducaoSelecionadaId,
     ] = useState(null);
 
-    const carregarProducoes = useCallback(
-        async (
-            showLoading = true,
-            showError = true
-        ) => {
-            try {
-                if (showLoading) {
-                    setLoading(true);
-                }
+    const carregarProducoes =
+        useCallback(
+            async (
+                showLoading = true,
+                showError = true
+            ) => {
+                try {
+                    if (showLoading) {
+                        setLoading(true);
+                    }
 
-                const data =
-                    await producaoService.listar();
+                    const data =
+                        await producaoService
+                            .listar();
 
-                setProducoes(
-                    Array.isArray(data)
-                        ? data
-                        : []
-                );
-            } catch (error) {
-                console.error(
-                    "Erro ao carregar produções:",
-                    error
-                );
-
-                if (showLoading) {
-                    setProducoes([]);
-                }
-
-                if (showError) {
-                    toast.error(
-                        error.response?.data?.detail ||
-                        error.response?.data?.message ||
-                        "Não foi possível carregar as produções."
+                    setProducoes(
+                        Array.isArray(data)
+                            ? data
+                            : []
                     );
-                }
-            } finally {
-                if (showLoading) {
-                    setLoading(false);
-                }
-            }
-        },
-        []
-    );
+                } catch (error) {
+                    console.error(
+                        "Erro ao carregar produções:",
+                        error
+                    );
 
-    const atualizarManualmente =
-        useCallback(async () => {
-            try {
-                setRefreshing(true);
+                    if (showLoading) {
+                        setProducoes([]);
+                    }
 
-                await carregarProducoes(
-                    false,
-                    true
-                );
-            } finally {
-                setRefreshing(false);
-            }
-        }, [carregarProducoes]);
+                    if (showError) {
+                        toast.error(
+                            error.response
+                                ?.data
+                                ?.detail ||
+                            error.response
+                                ?.data
+                                ?.message ||
+                            "Não foi possível carregar as produções."
+                        );
+                    }
+                } finally {
+                    if (showLoading) {
+                        setLoading(false);
+                    }
+                }
+            },
+            []
+        );
 
     useEffect(() => {
         carregarProducoes(
@@ -146,35 +198,46 @@ function ProducoesPage() {
             return producoes.filter(
                 (producao) => {
                     const finalizada =
-                        STATUS_FINALIZADOS.includes(
-                            producao.status
-                        );
+                        STATUS_FINALIZADOS
+                            .includes(
+                                producao.status
+                            );
 
                     const correspondeVisualizacao =
-                        visualizacao === "HISTORICO"
+                        visualizacao ===
+                        "HISTORICO"
                             ? finalizada
                             : !finalizada;
 
                     const correspondeStatus =
                         !status ||
-                        producao.status === status;
+                        producao.status ===
+                        status;
 
                     const correspondeBusca =
                         !termo ||
                         producao.codigoOrdem
                             ?.toLowerCase()
-                            .includes(termo) ||
+                            .includes(
+                                termo
+                            ) ||
                         producao.linhaNome
                             ?.toLowerCase()
-                            .includes(termo) ||
+                            .includes(
+                                termo
+                            ) ||
                         producao
                             .equipamentoPrincipalNome
                             ?.toLowerCase()
-                            .includes(termo) ||
+                            .includes(
+                                termo
+                            ) ||
                         producao
                             .equipamentoRetrabalhoNome
                             ?.toLowerCase()
-                            .includes(termo);
+                            .includes(
+                                termo
+                            );
 
                     return (
                         correspondeVisualizacao &&
@@ -208,18 +271,99 @@ function ProducoesPage() {
                 producaoStatusMap
             ).filter(([value]) => {
                 const finalizado =
-                    STATUS_FINALIZADOS.includes(
-                        value
-                    );
+                    STATUS_FINALIZADOS
+                        .includes(value);
 
-                return visualizacao === "HISTORICO"
+                return visualizacao ===
+                "HISTORICO"
                     ? finalizado
                     : !finalizado;
             });
         }, [visualizacao]);
 
+    const statusOptions =
+        useMemo(() => {
+            return [
+                {
+                    value: "",
+                    label:
+                        "Todos os status",
+                },
+                ...statusDisponiveis.map(
+                    ([
+                         value,
+                         config,
+                     ]) => ({
+                        value,
+                        label:
+                        config.label,
+                    })
+                ),
+            ];
+        }, [statusDisponiveis]);
+
     const possuiFiltros =
-        Boolean(busca.trim() || status);
+        Boolean(
+            busca.trim() ||
+            status
+        );
+
+    const indicadoresProducao =
+        useMemo(() => {
+            return [
+                {
+                    label: "Total",
+                    value:
+                    producoes.length,
+                    detail:
+                        "Ordens cadastradas",
+                    icon:
+                    ClipboardList,
+                    color:
+                        "bg-blue-50 text-blue-600",
+                },
+                {
+                    label:
+                        "Em andamento",
+                    value: contarStatus(
+                        producoes,
+                        "EM_ANDAMENTO"
+                    ),
+                    detail:
+                        "Produções em execução",
+                    icon: Clock3,
+                    color:
+                        "bg-emerald-50 text-emerald-600",
+                },
+                {
+                    label:
+                        "Em avaliação",
+                    value: contarStatus(
+                        producoes,
+                        "AGUARDANDO_AVALIACAO"
+                    ),
+                    detail:
+                        "Aguardando validação",
+                    icon:
+                    ClipboardCheck,
+                    color:
+                        "bg-amber-50 text-amber-600",
+                },
+                {
+                    label:
+                        "Em retrabalho",
+                    value: contarStatus(
+                        producoes,
+                        "EM_RETRABALHO"
+                    ),
+                    detail:
+                        "Itens para reimpressão",
+                    icon: Wrench,
+                    color:
+                        "bg-orange-50 text-orange-600",
+                },
+            ];
+        }, [producoes]);
 
     function informarAcessoNegado() {
         toast.error(
@@ -235,6 +379,20 @@ function ProducoesPage() {
         );
 
         setStatus("");
+        resetPage();
+    }
+
+    function alterarBusca(
+        novoValor
+    ) {
+        setBusca(novoValor);
+        resetPage();
+    }
+
+    function alterarStatus(
+        novoStatus
+    ) {
+        setStatus(novoStatus);
         resetPage();
     }
 
@@ -286,7 +444,9 @@ function ProducoesPage() {
 
             const novaProducao =
                 await producaoService
-                    .cadastrar(payload);
+                    .cadastrar(
+                        payload
+                    );
 
             setProducoes(
                 (anteriores) => [
@@ -307,23 +467,16 @@ function ProducoesPage() {
             );
 
             toast.error(
-                error.response?.data?.detail ||
-                error.response?.data?.message ||
+                error.response?.data
+                    ?.detail ||
+                error.response?.data
+                    ?.message ||
                 "Não foi possível cadastrar a produção."
             );
         } finally {
             setSubmitLoading(false);
         }
     }
-
-    const indicadoresProducao = useMemo(() => {
-        return [
-            {label: "Total", value: producoes.length, detail: "Ordens cadastradas", icon: ClipboardList, color:"bg-blue-50 text-blue-600" },
-            {label: "Em andamento", value: contarStatus(producoes,"EM_ANDAMENTO"), detail: "Produções em execução", icon: Clock3, color:"bg-emerald-50 text-emerald-600" },
-            {label: "Em avaliação", value: contarStatus(producoes, "AGUARDANDO_AVALIACAO"), detail: "Aguardando validação", icon: ClipboardCheck, color: "bg-amber-50 text-amber-600" },
-            {label: "Em retrabalho", value: contarStatus(producoes, "EM_RETRABALHO"), detail: "Itens para reimpressão", icon: Wrench, color: "bg-orange-50 text-orange-600" },
-        ];
-    }, [producoes]);
 
     return (
         <div className="min-h-screen bg-[#f4f6f9]">
@@ -332,7 +485,6 @@ function ProducoesPage() {
             <main className="mx-auto w-full max-w-[1800px] px-4 py-5 md:px-6 lg:px-8">
                 <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div>
-
                         <h1 className="text-[26px] font-bold tracking-[-0.025em] text-slate-950 md:text-[30px]">
                             Controle de produções
                         </h1>
@@ -344,33 +496,37 @@ function ProducoesPage() {
                         </p>
                     </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                    {podeCriar && (
+                        <button
+                            type="button"
+                            onClick={
+                                abrirNovaProducao
+                            }
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        >
+                            <Plus
+                                size={16}
+                                aria-hidden="true"
+                            />
 
-                        {podeCriar && (
-                            <button
-                                type="button"
-                                onClick={
-                                    abrirNovaProducao
-                                }
-                                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
-                            >
-                                <Plus size={16} />
-                                Nova produção
-                            </button>
-                        )}
-                    </div>
+                            Nova produção
+                        </button>
+                    )}
                 </header>
 
                 <SummaryCard
-                    items={indicadoresProducao}
+                    items={
+                        indicadoresProducao
+                    }
                 />
 
-                <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                    <header className="flex flex-col gap-4 border-b border-slate-100 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+                <section className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <header className="flex flex-col gap-4 rounded-t-2xl border-b border-slate-100 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
                         <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
                                 <ClipboardList
                                     size={17}
+                                    aria-hidden="true"
                                 />
                             </div>
 
@@ -394,83 +550,47 @@ function ProducoesPage() {
                             </div>
                         </div>
 
-                        <ViewTabs
-                            value={visualizacao}
+                        <SelectButton
+                            value={
+                                visualizacao
+                            }
+                            options={
+                                VISUALIZACAO_OPTIONS
+                            }
                             onChange={
                                 alterarVisualizacao
                             }
+                            ariaLabel="Visualização das produções"
+                            className="w-full sm:w-auto"
                         />
                     </header>
 
                     <div className="border-b border-slate-100 bg-slate-50/50 px-4 py-3 lg:px-5">
-                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                            <div className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-blue-400 focus-within:ring-3 focus-within:ring-blue-100">
-                                <Search
-                                    size={16}
-                                    className="shrink-0 text-slate-400"
-                                />
+                        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_15rem_auto] lg:items-start">
+                            <FloatingInput
+                                name="buscaProducao"
+                                label="Buscar produção"
+                                icon={Search}
+                                type="search"
+                                value={busca}
+                                onChange={
+                                    alterarBusca
+                                }
+                                placeholder="Ordem, linha ou equipamento"
+                                autoComplete="off"
+                            />
 
-                                <input
-                                    type="search"
-                                    value={busca}
-                                    onChange={(event) => {
-                                        setBusca(event.target.value);
-                                        resetPage();
-                                    }}
-                                    placeholder="Buscar por ordem, linha ou equipamento"
-                                    className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400"
-                                />
-
-                                {busca && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setBusca("");
-                                            resetPage();
-                                        }}
-                                        className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                                        aria-label="Limpar busca"
-                                    >
-                                        <X
-                                            size={14}
-                                        />
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="relative w-full lg:w-60">
-                                <select
-                                    value={status}
-                                    onChange={(event) => {
-                                        setStatus(event.target.value)
-                                        resetPage();
-                                    }}
-                                    className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3.5 pr-10 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:ring-3 focus:ring-blue-100"
-                                >
-                                    <option value="">
-                                        Todos os status
-                                    </option>
-
-                                    {statusDisponiveis.map(
-                                        ([
-                                             value,
-                                             config,
-                                        ]) => (
-                                            <option
-                                                key={value}
-                                                value={value}
-                                            >
-                                                {config.label}
-                                            </option>
-                                        )
-                                    )}
-                                </select>
-
-                                <ChevronDown
-                                    size={15}
-                                    className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                                />
-                            </div>
+                            <FloatingSelect
+                                name="statusProducao"
+                                label="Status"
+                                value={status}
+                                options={
+                                    statusOptions
+                                }
+                                onChange={
+                                    alterarStatus
+                                }
+                            />
 
                             {possuiFiltros && (
                                 <button
@@ -478,9 +598,13 @@ function ProducoesPage() {
                                     onClick={
                                         limparFiltros
                                     }
-                                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                 >
-                                    <X size={14} />
+                                    <X
+                                        size={14}
+                                        aria-hidden="true"
+                                    />
+
                                     Limpar filtros
                                 </button>
                             )}
@@ -498,7 +622,11 @@ function ProducoesPage() {
                             </p>
 
                             <div className="hidden items-center gap-1.5 text-[10px] text-slate-400 sm:flex">
-                                <Radio size={11} />
+                                <Radio
+                                    size={11}
+                                    aria-hidden="true"
+                                />
+
                                 Atualização a cada 5 segundos
                             </div>
                         </div>
@@ -516,7 +644,8 @@ function ProducoesPage() {
                         />
 
                         {!loading &&
-                            totalPages > 1 && (
+                            totalPages >
+                            1 && (
                                 <Pagination
                                     currentPage={
                                         currentPage
@@ -572,64 +701,14 @@ function ProducoesPage() {
     );
 }
 
-function ViewTabs({
-                      value,
-                      onChange,
-                  }) {
-    return (
-        <div className="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-fit">
-            <button
-                type="button"
-                onClick={() =>
-                    onChange("ATIVAS")
-                }
-                className={`
-                    inline-flex flex-1 items-center justify-center
-                    gap-2 whitespace-nowrap rounded-lg
-                    px-3.5 py-2 text-xs font-semibold
-                    transition sm:flex-none
-                    ${
-                    value === "ATIVAS"
-                        ? "bg-white text-blue-600 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
-                }
-                `}
-            >
-                <Clock3 size={14} />
-                Produções atuais
-            </button>
-
-            <button
-                type="button"
-                onClick={() =>
-                    onChange("HISTORICO")
-                }
-                className={`
-                    inline-flex flex-1 items-center justify-center
-                    gap-2 whitespace-nowrap rounded-lg
-                    px-3.5 py-2 text-xs font-semibold
-                    transition sm:flex-none
-                    ${
-                    value === "HISTORICO"
-                        ? "bg-white text-blue-600 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
-                }
-                `}
-            >
-                <History size={14} />
-                Histórico
-            </button>
-        </div>
-    );
-}
-
 function contarStatus(
     producoes,
     status
 ) {
     return producoes.filter(
         (producao) =>
-            producao.status === status
+            producao.status ===
+            status
     ).length;
 }
 

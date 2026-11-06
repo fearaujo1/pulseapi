@@ -57,12 +57,15 @@ function LoginPage() {
             title="Entre na sua conta"
             description="Utilize suas credenciais para acessar o ambiente de produção."
         >
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+                onSubmit={handleSubmit}
+                className="space-y-4"
+            >
                 <AuthField
+                    name="email"
                     label="E-mail"
                     icon={Mail}
                     type="email"
-                    placeholder="seu.email@empresa.com"
                     value={email}
                     onChange={setEmail}
                     autoComplete="email"
@@ -72,10 +75,10 @@ function LoginPage() {
                 />
 
                 <AuthField
+                    name="senha"
                     label="Senha"
                     icon={Lock}
                     type="password"
-                    placeholder="Digite sua senha"
                     value={senha}
                     onChange={setSenha}
                     autoComplete="current-password"
@@ -90,14 +93,20 @@ function LoginPage() {
                 >
                     {loading ? (
                         <>
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                            Autenticando...
+                    <span
+                        aria-hidden="true"
+                        className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                    />
+
+                            <span>Autenticando...</span>
                         </>
                     ) : (
                         <>
-                            Entrar no sistema
+                            <span>Entrar no sistema</span>
+
                             <ArrowRight
                                 size={16}
+                                aria-hidden="true"
                                 className="transition-transform group-hover:translate-x-0.5"
                             />
                         </>

@@ -167,16 +167,9 @@ public class FilaImpressaoProcessadorService {
                 filaRepository
                         .findFirstByEquipamentoIdAndStatusOrderByOrdemFilaAsc(
                                 equipamentoId,
-                                StatusFilaImpressao.PRONTO_IMPRESSAO
+                                StatusFilaImpressao.ENVIADO_FIFO
                         )
-                        .orElseGet(() ->
-                                filaRepository
-                                        .findFirstByEquipamentoIdAndStatusOrderByOrdemFilaAsc(
-                                                equipamentoId,
-                                                StatusFilaImpressao.ENVIADO_FIFO
-                                        )
-                                        .orElse(null)
-                        );
+                        .orElse(null);
 
         if (referencia == null) {
             return new ConfirmacaoImpressaoResponseDTO(
@@ -203,14 +196,6 @@ public class FilaImpressaoProcessadorService {
     public SincronizacaoFilaResponseDTO sincronizar(
             Long equipamentoId
     ) {
-        FilaImpressao pronto =
-                filaRepository
-                        .findFirstByEquipamentoIdAndStatusOrderByOrdemFilaAsc(
-                                equipamentoId,
-                                StatusFilaImpressao.PRONTO_IMPRESSAO
-                        )
-                        .orElse(null);
-
         List<FilaImpressao> enviados =
                 new ArrayList<>(
                         filaRepository
@@ -221,11 +206,9 @@ public class FilaImpressaoProcessadorService {
                 );
 
         FilaImpressao registroReferencia =
-                pronto != null
-                        ? pronto
-                        : enviados.isEmpty()
-                          ? null
-                          : enviados.get(0);
+                enviados.isEmpty()
+                        ? null
+                        : enviados.get(0);
 
         /*
          * Não existe item fisicamente ativo.
@@ -286,25 +269,12 @@ public class FilaImpressaoProcessadorService {
                         equipamento
                 );
 
-        long contadorReferencia;
-
-        if (pronto != null) {
-            contadorReferencia =
-                    obterContadorObrigatorio(
-                            pronto.getContadorCarregamento(),
-                            pronto,
-                            "contador de carregamento"
-                    );
-        } else {
-            contadorReferencia =
-                    obterContadorObrigatorio(
-                            enviados
-                                    .get(0)
-                                    .getContadorAntesEnvio(),
-                            enviados.get(0),
-                            "contador anterior ao envio"
-                    );
-        }
+        long contadorReferencia =
+                obterContadorObrigatorio(
+                        registroReferencia.getContadorAntesEnvio(),
+                        registroReferencia,
+                        "contador anterior ao envio"
+                );
 
         long deltaContador =
                 calcularDeltaContador(
@@ -312,42 +282,24 @@ public class FilaImpressaoProcessadorService {
                         contadorAtual.quantidade()
                 );
 
-        /*
-         * Quantos registros saíram fisicamente do FIFO desde
-         * a última situação conhecida pelo banco.
-         */
-        int quantidadeEnviadaBanco =
-                enviados.size();
-
         int quantidadeConsumidaFifo =
                 Math.max(
                         0,
-                        quantidadeEnviadaBanco
+                        enviados.size()
                                 - fifoAtual.quantidadeItens()
                 );
 
         /*
-         * Se já existe um item PRONTO e não há mais nada no FIFO,
-         * ainda pode ocorrer um último pulso para imprimir esse item.
+         * Uma impressão somente é confirmada quando as duas evidências
+         * físicas concordam: o contador aumentou e o FIFO diminuiu.
          */
-        int limiteTransicoes;
-
-        if (pronto != null
-                && enviados.isEmpty()) {
-            limiteTransicoes = 1;
-        } else {
-            limiteTransicoes =
-                    quantidadeConsumidaFifo;
-        }
-
         long quantidadePulsosReconhecidos =
                 Math.min(
                         deltaContador,
-                        limiteTransicoes
+                        quantidadeConsumidaFifo
                 );
 
         int quantidadeImpressa = 0;
-        int quantidadeCarregada = 0;
 
         Long ultimoRegistroAlterado =
                 registroReferencia.getId();
@@ -356,67 +308,42 @@ public class FilaImpressaoProcessadorService {
                 LocalDateTime.now();
 
         /*
-         * Cada pulso realiza duas possíveis transições:
-         *
-         * 1. O item que já estava PRONTO é impresso.
-         * 2. O primeiro ENVIADO_FIFO é carregado na tela.
-         *
-         * O laço repete essas transições para todos os pulsos
-         * ocorridos entre duas consultas.
+         * Sem Software Print Go não existe pulso técnico. Cada pulso
+         * físico consome e imprime exatamente um ENVIADO_FIFO.
          */
         for (
                 long indice = 1;
                 indice <= quantidadePulsosReconhecidos;
                 indice++
         ) {
+            /*
+             * Reconstrói o contador real de cada pulso do lote detectado.
+             * Não usamos contadorReferencia + indice porque, após a
+             * primeira sincronização, os itens restantes ainda possuem o
+             * mesmo contador anterior ao abastecimento inicial.
+             */
             long contadorDoPulso =
-                    contadorReferencia + indice;
+                    contadorAtual.quantidade()
+                            - quantidadePulsosReconhecidos
+                            + indice;
 
-            if (pronto != null) {
-                marcarComoImpresso(
-                        pronto,
-                        contadorDoPulso,
-                        momentoSincronizacao
-                );
-
-                ultimoRegistroAlterado =
-                        pronto.getId();
-
-                quantidadeImpressa++;
-
-                pronto = null;
-            }
-
-            if (!enviados.isEmpty()) {
-                FilaImpressao carregado =
-                        enviados.remove(0);
-
-                carregado.setStatus(
-                        StatusFilaImpressao.PRONTO_IMPRESSAO
-                );
-
-                carregado.setContadorCarregamento(
-                        contadorDoPulso
-                );
-
-                carregado.setMensagemErro(null);
-
-                filaRepository.saveAndFlush(
-                        carregado
-                );
-
-                pronto = carregado;
-
-                ultimoRegistroAlterado =
-                        carregado.getId();
-
-                quantidadeCarregada++;
-            }
-
-            if (pronto == null
-                    && enviados.isEmpty()) {
+            if (enviados.isEmpty()) {
                 break;
             }
+
+            FilaImpressao impresso =
+                    enviados.remove(0);
+
+            marcarComoImpresso(
+                    impresso,
+                    contadorDoPulso,
+                    momentoSincronizacao
+            );
+
+            ultimoRegistroAlterado =
+                    impresso.getId();
+
+            quantidadeImpressa++;
         }
 
         /*
@@ -430,7 +357,17 @@ public class FilaImpressaoProcessadorService {
 
         int quantidadeReposta = 0;
 
-        if (fifoDepoisTransicoes.quantidadeItens()
+        /*
+         * A AX150i pode informar FIFO zero enquanto ainda mantém um
+         * registro ativo para o próximo pulso. Por isso, nunca repomos
+         * apenas porque o FIFO está baixo: a reposição só acontece
+         * depois que ao menos uma impressão física foi confirmada.
+         *
+         * Com capacidade-buffer=1, isso garante estritamente:
+         * um pulso confirmado -> envio do próximo registro.
+         */
+        if (quantidadeImpressa > 0
+                && fifoDepoisTransicoes.quantidadeItens()
                 <= nivelReposicao) {
             quantidadeReposta =
                     abastecerAteCapacidade(
@@ -444,22 +381,12 @@ public class FilaImpressaoProcessadorService {
                 );
 
         if (quantidadeImpressa == 0
-                && quantidadeCarregada == 0
                 && quantidadeReposta == 0) {
-            String statusAtual =
-                    pronto != null
-                            ? StatusFilaImpressao
-                            .PRONTO_IMPRESSAO
-                            .name()
-                            : StatusFilaImpressao
-                            .ENVIADO_FIFO
-                            .name();
-
             return new SincronizacaoFilaResponseDTO(
                     equipamentoId,
                     registroReferencia.getId(),
                     "AGUARDANDO_PULSO",
-                    statusAtual,
+                    StatusFilaImpressao.ENVIADO_FIFO.name(),
                     fifoFinal.quantidadeItens(),
                     "Nenhum novo pulso foi confirmado. "
                             + "Contador atual: "
@@ -470,27 +397,16 @@ public class FilaImpressaoProcessadorService {
             );
         }
 
-        String statusFinal =
-                pronto != null
-                        ? StatusFilaImpressao
-                        .PRONTO_IMPRESSAO
-                        .name()
-                        : StatusFilaImpressao
-                        .ENVIADO_FIFO
-                        .name();
-
         return new SincronizacaoFilaResponseDTO(
                 equipamentoId,
                 ultimoRegistroAlterado,
                 "ESTEIRA_AVANCADA",
-                statusFinal,
+                StatusFilaImpressao.ENVIADO_FIFO.name(),
                 fifoFinal.quantidadeItens(),
                 "Pulsos reconhecidos: "
                         + quantidadePulsosReconhecidos
                         + "; itens impressos: "
                         + quantidadeImpressa
-                        + "; itens carregados: "
-                        + quantidadeCarregada
                         + "; itens repostos: "
                         + quantidadeReposta
                         + "."
@@ -594,6 +510,12 @@ public class FilaImpressaoProcessadorService {
              */
             fifoFoiAlterado = true;
 
+            /*
+             * Envia cada registro uma única vez e preserva a ordem do
+             * arquivo. Nenhum Software Print Go é disparado: somente o
+             * sensor físico poderá consumir os registros e incrementar
+             * o progresso da produção.
+             */
             int quantidadeEnviada =
                     abastecerAteCapacidade(
                             equipamentoId
@@ -603,52 +525,6 @@ public class FilaImpressaoProcessadorService {
                 throw new BusinessException(
                         "Nenhum item foi enviado ao FIFO durante "
                                 + "a preparação da produção."
-                );
-            }
-
-            FilaImpressao primeiroEnviado =
-                    filaRepository
-                            .findFirstByEquipamentoIdAndStatusOrderByOrdemFilaAsc(
-                                    equipamentoId,
-                                    StatusFilaImpressao.ENVIADO_FIFO
-                            )
-                            .orElseThrow(() ->
-                                    new BusinessException(
-                                            "Nenhum registro enviado foi encontrado."
-                                    )
-                            );
-
-            /*
-             * Carrega a primeira mensagem na tela, mas ainda
-             * sem permitir impressão física.
-             */
-            dominoService.dispararSoftwarePrintGo(
-                    equipamento
-            );
-
-            DominoProductCountResponse contadorDepois =
-                    dominoService.consultarContadorProduto(
-                            equipamento
-                    );
-
-            primeiroEnviado.setStatus(
-                    StatusFilaImpressao.PRONTO_IMPRESSAO
-            );
-
-            primeiroEnviado.setContadorCarregamento(
-                    contadorDepois.quantidade()
-            );
-
-            primeiroEnviado.setMensagemErro(null);
-
-            filaRepository.saveAndFlush(
-                    primeiroEnviado
-            );
-
-            if (primeiroEnviado.getStatus()
-                    != StatusFilaImpressao.PRONTO_IMPRESSAO) {
-                throw new BusinessException(
-                        "A impressora não possui item preparado para impressão."
                 );
             }
 

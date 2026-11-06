@@ -47,8 +47,4 @@ export const usuarioService = {
             payload
         );
     },
-
-    async deletar(id) {
-        await api.delete(`/usuarios/${id}`);
-    },
 };

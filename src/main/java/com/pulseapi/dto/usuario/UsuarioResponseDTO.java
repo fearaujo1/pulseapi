@@ -28,4 +28,6 @@ public class UsuarioResponseDTO {
 
     private LocalDateTime dataCadastro;
     private LocalDateTime ultimaAtualizacao;
+
+    private Boolean usuarioSistema;
 }

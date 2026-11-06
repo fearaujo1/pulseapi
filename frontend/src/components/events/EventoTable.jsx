@@ -120,16 +120,6 @@ function EventoTable({
             width: "7rem",
             render: (evento) => (
                 <TableActions>
-                    <TableActionButton
-                        variant="primary"
-                        title={`Visualizar ocorrência ${evento.titulo}`}
-                        onClick={() =>
-                            onView?.(evento)
-                        }
-                    >
-                        <Eye size={14} />
-                    </TableActionButton>
-
                     {canEdit && (
                         <TableActionButton
                             title={`Editar ocorrência ${evento.titulo}`}

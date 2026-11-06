@@ -68,6 +68,7 @@ public class SetupService {
                 .empresa(empresaSalva)
                 .status(StatusUsuario.ATIVO)
                 .primeiroAcesso(false)
+                .usuarioSistema(true)
                 .build();
 
         usuarioRepository.save(admin);

@@ -7,7 +7,6 @@ import com.pulseapi.entity.ocorrencia.StatusOcorrencia;
 import com.pulseapi.entity.ocorrencia.TipoOcorrencia;
 import com.pulseapi.exception.ResourceNotFoundException;
 import com.pulseapi.integration.domino.dto.DominoStatusResponse;
-import com.pulseapi.integration.domino.parser.DominoStatusMap;
 import com.pulseapi.repository.EquipamentoRepository;
 import com.pulseapi.repository.OcorrenciaRepository;
 import org.springframework.stereotype.Service;
@@ -46,10 +45,13 @@ public class DominoOcorrenciaService {
             Long equipamentoId,
             DominoStatusResponse status
     ) {
-        if (!ehFalha(status)
-                || !DominoStatusMap.conhecido(
-                status.codigoStatus()
-        )) {
+        /*
+         * Toda categoria 1xx ou 2xx representa uma falha informada pela
+         * impressora e deve ser preservada. O mapa fornece uma descrição
+         * amigável, mas um código novo de firmware não pode ser descartado
+         * apenas por ainda não estar catalogado pela aplicação.
+         */
+        if (!ehFalha(status)) {
             return Optional.empty();
         }
 

@@ -180,20 +180,6 @@ function EquipmentTable({
             width: "8rem",
             render: (equipamento) => (
                 <TableActions>
-                    {canIntegrate && (
-                        <TableActionButton
-                            variant="primary"
-                            title={`Abrir integração do equipamento ${equipamento.nome}`}
-                            onClick={() =>
-                                onIntegracao?.(
-                                    equipamento
-                                )
-                            }
-                        >
-                            <Cable size={14} />
-                        </TableActionButton>
-                    )}
-
                     {canEdit && (
                         <TableActionButton
                             title={`Editar equipamento ${equipamento.nome}`}

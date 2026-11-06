@@ -9,11 +9,6 @@ import {
 } from "lucide-react";
 
 import {
-    DataTable,
-    TableText,
-} from "../common/table/index.js";
-
-import {
     useEffect,
     useMemo,
     useState,
@@ -22,14 +17,18 @@ import {
 import toast from "react-hot-toast";
 
 import {
+    DataTable,
+    TableText,
+} from "../common/table/index.js";
+
+import {
     layoutImpressaoService,
 } from "../../services/layoutImpressaoService.js";
 
 const TAMANHO_MAXIMO_ARQUIVO =
     5 * 1024 * 1024;
 
-const QUANTIDADE_MAXIMA_ITENS =
-    500;
+const QUANTIDADE_MAXIMA_ITENS = 500;
 
 function ImportarItensModal({
                                 isOpen,
@@ -56,27 +55,35 @@ function ImportarItensModal({
     const [erroArquivo, setErroArquivo] =
         useState("");
 
-    useEffect(() => {
-        if (
-            !isOpen ||
-            !producao?.layoutPrincipalId
-        ) {
-            return;
-        }
+    const layoutPrincipalId =
+        producao?.layoutPrincipalId;
 
-        let ativo = true;
+    useEffect(() => {
+        if (!isOpen) {
+            return undefined;
+        }
 
         setLayout(null);
         setArquivo(null);
         setResultado(null);
         setErroArquivo("");
         setErroLayout("");
+
+        if (!layoutPrincipalId) {
+            setLoadingLayout(false);
+            setErroLayout(
+                "A produção não possui um layout principal configurado."
+            );
+
+            return undefined;
+        }
+
+        let ativo = true;
+
         setLoadingLayout(true);
 
         layoutImpressaoService
-            .buscarPorId(
-                producao.layoutPrincipalId
-            )
+            .buscarPorId(layoutPrincipalId)
             .then((data) => {
                 if (!ativo) {
                     return;
@@ -111,14 +118,16 @@ function ImportarItensModal({
         };
     }, [
         isOpen,
-        producao?.layoutPrincipalId,
+        layoutPrincipalId,
     ]);
 
+    /*
+     * Todos os Hooks permanecem antes do
+     * retorno condicional da modal.
+     */
     const camposEsperados =
         useMemo(() => {
-            if (
-                !Array.isArray(layout?.campos)
-            ) {
+            if (!Array.isArray(layout?.campos)) {
                 return [];
             }
 
@@ -128,6 +137,76 @@ function ImportarItensModal({
                 )
                 .filter(Boolean);
         }, [layout]);
+
+    const colunasPrevia =
+        useMemo(() => {
+            if (!resultado?.cabecalhos) {
+                return [];
+            }
+
+            return [
+                {
+                    key: "numero",
+                    header: "#",
+                    width: "4rem",
+                    render: (_, indice) => (
+                        <span className="font-semibold tabular-nums text-slate-400">
+                            {indice + 1}
+                        </span>
+                    ),
+                },
+                ...resultado.cabecalhos.map(
+                    (
+                        cabecalho,
+                        indiceColuna
+                    ) => ({
+                        key:
+                            `coluna-${indiceColuna}`,
+                        header: cabecalho,
+                        width: "12rem",
+                        render: (linha) => (
+                            <TableText
+                                title={
+                                    linha[
+                                        indiceColuna
+                                        ]
+                                }
+                                className="max-w-xs"
+                            >
+                                {linha[
+                                    indiceColuna
+                                    ] || "—"}
+                            </TableText>
+                        ),
+                    })
+                ),
+            ];
+        }, [resultado?.cabecalhos]);
+
+    const linhasPrevia =
+        useMemo(() => {
+            return (
+                resultado?.linhas?.slice(
+                    0,
+                    5
+                ) || []
+            );
+        }, [resultado?.linhas]);
+
+    const larguraMinimaPrevia =
+        useMemo(() => {
+            const quantidadeColunas =
+                resultado?.cabecalhos
+                    ?.length || 0;
+
+            return `${Math.max(
+                36,
+                quantidadeColunas * 12 + 4
+            )}rem`;
+        }, [resultado?.cabecalhos]);
+
+    const bloqueado =
+        loading || loadingLayout;
 
     async function selecionarArquivo(
         event
@@ -174,7 +253,9 @@ function ImportarItensModal({
             return;
         }
 
-        if (camposEsperados.length === 0) {
+        if (
+            camposEsperados.length === 0
+        ) {
             const mensagem =
                 "O layout selecionado não possui campos configurados.";
 
@@ -193,7 +274,10 @@ function ImportarItensModal({
                     camposEsperados
                 );
 
-            setArquivo(arquivoSelecionado);
+            setArquivo(
+                arquivoSelecionado
+            );
+
             setResultado(dados);
             setErroArquivo("");
 
@@ -227,10 +311,13 @@ function ImportarItensModal({
     }
 
     function baixarModelo() {
-        if (camposEsperados.length === 0) {
+        if (
+            camposEsperados.length === 0
+        ) {
             toast.error(
                 "O layout não possui campos configurados."
             );
+
             return;
         }
 
@@ -240,8 +327,8 @@ function ImportarItensModal({
                 .join(";");
 
         /*
-         * BOM facilita a abertura correta
-         * de caracteres UTF-8 no Excel.
+         * O BOM facilita a abertura correta
+         * dos caracteres UTF-8 no Excel.
          */
         const conteudo =
             `\uFEFF${cabecalho}\r\n`;
@@ -264,7 +351,8 @@ function ImportarItensModal({
         const nomeLayout =
             normalizarNomeArquivo(
                 layout?.nome ||
-                producao?.layoutPrincipalNome ||
+                producao
+                    ?.layoutPrincipalNome ||
                 "layout"
             );
 
@@ -286,100 +374,54 @@ function ImportarItensModal({
             toast.error(
                 "Selecione e valide um arquivo CSV."
             );
+
             return;
         }
 
-        await onImport(arquivo);
+        try {
+            await onImport(arquivo);
+        } catch (error) {
+            console.error(
+                "Erro ao importar arquivo:",
+                error
+            );
+        }
     }
 
+    /*
+     * O retorno condicional deve ficar
+     * depois de todos os Hooks.
+     */
     if (!isOpen || !producao) {
         return null;
     }
-
-    const bloqueado =
-        loading || loadingLayout;
-
-
-    const colunasPrevia = useMemo(() => {
-        if (!resultado?.cabecalhos) {
-            return [];
-        }
-
-        return [
-            {
-                key: "numero",
-                header: "#",
-                width: "4rem",
-                render: (_, indice) => (
-                    <span className="font-semibold tabular-nums text-slate-400">
-                    {indice + 1}
-                </span>
-                ),
-            },
-            ...resultado.cabecalhos.map(
-                (cabecalho, indiceColuna) => ({
-                    key: `coluna-${indiceColuna}`,
-                    header: cabecalho,
-                    width: "12rem",
-                    render: (linha) => (
-                        <TableText
-                            title={
-                                linha[indiceColuna]
-                            }
-                            className="max-w-xs"
-                        >
-                            {linha[
-                                indiceColuna
-                                ] || "—"}
-                        </TableText>
-                    ),
-                })
-            ),
-        ];
-    }, [resultado?.cabecalhos]);
-
-    const linhasPrevia = useMemo(() => {
-        return resultado?.linhas?.slice(0, 5) || [];
-    }, [resultado?.linhas]);
-
-    const larguraMinimaPrevia = useMemo(() => {
-        const quantidadeColunas =
-            resultado?.cabecalhos?.length || 0;
-
-        return `${Math.max(
-            36,
-            quantidadeColunas * 12 + 4
-        )}rem`;
-    }, [resultado?.cabecalhos]);
 
     return (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm">
             <div className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <header className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                                <FileSpreadsheet
-                                    size={21}
-                                />
-                            </div>
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <FileSpreadsheet
+                                size={21}
+                            />
+                        </div>
 
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900">
-                                    Importar itens por CSV
-                                </h2>
+                        <div>
+                            <h2 className="text-base font-bold text-slate-900">
+                                Importar itens por CSV
+                            </h2>
 
-                                <p className="mt-1 text-sm text-slate-500">
-                                    Produção{" "}
-                                    <strong className="text-slate-700">
-                                        {
-                                            producao
-                                                .codigoOrdem
-                                        }
-                                    </strong>
-                                    {" "}— até 500 itens.
-                                </p>
-                            </div>
+                            <p className="mt-1 text-sm text-slate-500">
+                                Produção{" "}
+                                <strong className="text-slate-700">
+                                    {
+                                        producao
+                                            .codigoOrdem
+                                    }
+                                </strong>
+                                {" "}— até 500 itens.
+                            </p>
                         </div>
                     </div>
 
@@ -425,15 +467,21 @@ function ImportarItensModal({
 
                                 <button
                                     type="button"
-                                    onClick={baixarModelo}
+                                    onClick={
+                                        baixarModelo
+                                    }
                                     disabled={
                                         bloqueado ||
                                         camposEsperados
-                                            .length === 0
+                                            .length ===
+                                        0
                                     }
                                     className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    <Download size={16} />
+                                    <Download
+                                        size={16}
+                                    />
+
                                     Baixar modelo
                                 </button>
                             </div>
@@ -452,13 +500,16 @@ function ImportarItensModal({
                             {erroLayout && (
                                 <MensagemValidacao
                                     tipo="erro"
-                                    mensagem={erroLayout}
+                                    mensagem={
+                                        erroLayout
+                                    }
                                 />
                             )}
 
                             {!loadingLayout &&
                                 !erroLayout &&
-                                camposEsperados.length >
+                                camposEsperados
+                                    .length >
                                 0 && (
                                     <div className="mt-4">
                                         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -467,12 +518,18 @@ function ImportarItensModal({
 
                                         <div className="flex flex-wrap gap-2">
                                             {camposEsperados.map(
-                                                (campo) => (
+                                                (
+                                                    campo
+                                                ) => (
                                                     <span
-                                                        key={campo}
+                                                        key={
+                                                            campo
+                                                        }
                                                         className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 font-mono text-xs font-semibold text-blue-700"
                                                     >
-                                                        {campo}
+                                                        {
+                                                            campo
+                                                        }
                                                     </span>
                                                 )
                                             )}
@@ -508,7 +565,9 @@ function ImportarItensModal({
                                     `}
                                 >
                                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm">
-                                        <Upload size={22} />
+                                        <Upload
+                                            size={22}
+                                        />
                                     </div>
 
                                     <p className="mt-4 text-xs font-semibold text-slate-800">
@@ -547,14 +606,18 @@ function ImportarItensModal({
 
                                             <div className="min-w-0">
                                                 <p className="truncate text-xs font-semibold text-slate-800">
-                                                    {arquivo.name}
+                                                    {
+                                                        arquivo.name
+                                                    }
                                                 </p>
 
                                                 <p className="mt-0.5 text-xs text-slate-500">
                                                     {formatarTamanho(
                                                         arquivo.size
                                                     )}
-                                                    {" • "}
+                                                    {
+                                                        " • "
+                                                    }
                                                     {
                                                         resultado
                                                             ?.linhas
@@ -570,11 +633,17 @@ function ImportarItensModal({
                                             onClick={
                                                 removerArquivo
                                             }
-                                            disabled={loading}
+                                            disabled={
+                                                loading
+                                            }
                                             className="rounded-xl p-2 text-slate-400 transition hover:bg-white hover:text-red-600 disabled:opacity-50"
                                             title="Remover arquivo"
                                         >
-                                            <X size={18} />
+                                            <X
+                                                size={
+                                                    18
+                                                }
+                                            />
                                         </button>
                                     </div>
                                 </div>
@@ -583,7 +652,9 @@ function ImportarItensModal({
                             {erroArquivo && (
                                 <MensagemValidacao
                                     tipo="erro"
-                                    mensagem={erroArquivo}
+                                    mensagem={
+                                        erroArquivo
+                                    }
                                 />
                             )}
 
@@ -610,7 +681,7 @@ function ImportarItensModal({
 
                                     <span className="text-xs font-medium text-slate-500">
                                         Separador identificado:{" "}
-                                                                <strong className="font-mono text-slate-700">
+                                        <strong className="font-mono text-slate-700">
                                             {formatarDelimitador(
                                                 resultado.delimitador
                                             )}
@@ -620,12 +691,19 @@ function ImportarItensModal({
 
                                 <div className="[&>div]:rounded-t-none">
                                     <DataTable
-                                        columns={colunasPrevia}
-                                        data={linhasPrevia}
+                                        columns={
+                                            colunasPrevia
+                                        }
+                                        data={
+                                            linhasPrevia
+                                        }
                                         minWidth={
                                             larguraMinimaPrevia
                                         }
-                                        rowKey={(_, indice) =>
+                                        rowKey={(
+                                            _,
+                                            indice
+                                        ) =>
                                             `previa-${indice}`
                                         }
                                         emptyIcon={
@@ -664,7 +742,9 @@ function ImportarItensModal({
                                     className="animate-spin"
                                 />
                             ) : (
-                                <Upload size={17} />
+                                <Upload
+                                    size={17}
+                                />
                             )}
 
                             {loading
@@ -742,7 +822,9 @@ function processarCsv(
             (linha) => linha.trim()
         );
 
-    if (linhasNaoVazias.length === 0) {
+    if (
+        linhasNaoVazias.length === 0
+    ) {
         throw new Error(
             "O arquivo CSV está vazio."
         );
@@ -773,12 +855,16 @@ function processarCsv(
     const linhas =
         linhasNaoVazias
             .slice(1)
-            .map((linha, indice) =>
-                analisarLinhaCsv(
+            .map(
+                (
                     linha,
-                    delimitador,
-                    indice + 2
-                )
+                    indice
+                ) =>
+                    analisarLinhaCsv(
+                        linha,
+                        delimitador,
+                        indice + 2
+                    )
             );
 
     if (linhas.length === 0) {
@@ -896,9 +982,7 @@ function validarCabecalhos(
     );
 }
 
-function detectarDelimitador(
-    linha
-) {
+function detectarDelimitador(linha) {
     const pontoVirgula =
         contarDelimitador(
             linha,
@@ -949,6 +1033,7 @@ function contarDelimitador(
 
             dentroDeAspas =
                 !dentroDeAspas;
+
             continue;
         }
 
@@ -969,6 +1054,7 @@ function analisarLinhaCsv(
     numeroLinha
 ) {
     const colunas = [];
+
     let valorAtual = "";
     let dentroDeAspas = false;
 
@@ -1068,7 +1154,10 @@ function formatarTamanho(bytes) {
         return `${bytes} B`;
     }
 
-    if (bytes < 1024 * 1024) {
+    if (
+        bytes <
+        1024 * 1024
+    ) {
         return `${(
             bytes / 1024
         ).toFixed(1)} KB`;
@@ -1079,9 +1168,6 @@ function formatarTamanho(bytes) {
         (1024 * 1024)
     ).toFixed(1)} MB`;
 }
-
-export default ImportarItensModal;
-
 
 function formatarDelimitador(
     delimitador
@@ -1102,3 +1188,5 @@ function formatarDelimitador(
         delimitador
     );
 }
+
+export default ImportarItensModal;
