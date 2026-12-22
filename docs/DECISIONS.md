@@ -1,0 +1,50 @@
+# Decisões técnicas e funcionais
+
+## ADR-001 — CODENET é a integração industrial ativa
+
+**Status:** vigente.
+
+O PulseAPI se comunica atualmente com equipamentos Domino compatíveis por CODENET. A integração permite operações de configuração, layout online, FIFO, contador de produtos, níveis de líquidos, status, falhas e conexão, conforme capacidades já implementadas.
+
+**Consequência:** qualquer mudança deve preservar o protocolo existente e sua compatibilidade com equipamentos já testados.
+
+## ADR-002 — DYNAMARK foi adiado
+
+**Status:** adiado.
+
+Houve intenção de integrar equipamentos por DYNAMARK, começando por uma CX350 e buscando compatibilidade com os modelos cobertos pelo protocolo. A implementação foi suspensa para priorizar CODENET.
+
+**Consequência:** não criar módulos, abstrações ou comandos DYNAMARK sem nova solicitação explícita, documento oficial do protocolo e definição dos modelos/firmwares suportados.
+
+## ADR-003 — OEE é calculado pelo PulseAPI
+
+**Status:** implementado e em validação.
+
+A intenção inicial era mostrar exatamente o mesmo valor exibido na AX. Como o valor interno não estava disponível de forma confiável no protocolo utilizado, foi decidido calcular o indicador no PulseAPI.
+
+**Consequência:** alguma divergência em relação ao QuickStep é esperada. O frontend deve deixar claro que se trata do cálculo do PulseAPI. Não tente “corrigir” essa diferença usando dados inventados ou scraping da interface da máquina.
+
+## ADR-004 — Confirmações persistidas alimentam taxa e OEE
+
+**Status:** implementado.
+
+Os indicadores usam registros confirmados na fila de impressão. A taxa atual considera uma janela móvel de 60 segundos e a taxa média considera o tempo operacional acumulado.
+
+**Consequência:** alterações em status da fila, datas `impressoEm`, pausa/retomada ou confirmação afetam diretamente os indicadores e exigem testes de regressão do OEE.
+
+## ADR-005 — WebSocket atualiza a interface, HTTP fornece o estado completo
+
+**Status:** implementado.
+
+O dashboard possui carregamento HTTP e atualizações STOMP. O tópico dedicado de OEE evita consultas físicas à impressora a cada evento visual.
+
+**Consequência:** o frontend precisa continuar funcionando após reconexão e deve ser capaz de recarregar o estado completo por HTTP. WebSocket não deve ser a única fonte persistente de verdade.
+
+## ADR-006 — Produção industrial exige consistência antes de velocidade
+
+**Status:** vigente.
+
+É preferível pausar, rejeitar um payload inválido ou exigir intervenção a imprimir dado incorreto, duplicado ou associado à ordem errada.
+
+**Consequência:** otimizações de fila e paralelismo só podem ser aceitas com testes de ordenação, idempotência, pausa, retomada, cancelamento e perda de conexão.
+
