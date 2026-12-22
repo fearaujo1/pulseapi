@@ -80,6 +80,10 @@ public class ProducaoService {
                 .status(
                         StatusProducao.AGUARDANDO_DADOS
                 )
+                .taxaAlvoImpressoesMinuto(
+                        dto.taxaAlvoImpressoesMinuto()
+                )
+                .tempoOperacaoSegundos(0L)
                 .build();
 
         /*
@@ -165,6 +169,9 @@ public class ProducaoService {
         producao.setValidadeDias(dto.validadeDias());
         producao.setObservacoes(
                 normalizarTexto(dto.observacoes())
+        );
+        producao.setTaxaAlvoImpressoesMinuto(
+                dto.taxaAlvoImpressoesMinuto()
         );
 
         return converter(
@@ -454,6 +461,9 @@ public class ProducaoService {
                 producao.getCodigoOrdem(),
                 producao.getStatus(),
                 producao.getQuantidadeTotal(),
+                producao.getTaxaAlvoImpressoesMinuto(),
+                producao.getTempoOperacaoSegundos(),
+                producao.getOperacaoIniciadaEm(),
                 producao.getValidadeDias(),
                 producao.getObservacoes(),
 

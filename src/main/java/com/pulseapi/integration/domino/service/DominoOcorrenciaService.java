@@ -6,10 +6,12 @@ import com.pulseapi.entity.ocorrencia.OrigemOcorrencia;
 import com.pulseapi.entity.ocorrencia.StatusOcorrencia;
 import com.pulseapi.entity.ocorrencia.TipoOcorrencia;
 import com.pulseapi.exception.ResourceNotFoundException;
+import com.pulseapi.event.OcorrenciaAtualizadaEvent;
 import com.pulseapi.integration.domino.dto.DominoStatusResponse;
 import com.pulseapi.repository.EquipamentoRepository;
 import com.pulseapi.repository.OcorrenciaRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -31,13 +33,16 @@ public class DominoOcorrenciaService {
 
     private final OcorrenciaRepository ocorrenciaRepository;
     private final EquipamentoRepository equipamentoRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public DominoOcorrenciaService(
             OcorrenciaRepository ocorrenciaRepository,
-            EquipamentoRepository equipamentoRepository
+            EquipamentoRepository equipamentoRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.ocorrenciaRepository = ocorrenciaRepository;
         this.equipamentoRepository = equipamentoRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -84,6 +89,11 @@ public class DominoOcorrenciaService {
                 );
 
                 ocorrenciaRepository.save(ocorrencia);
+
+                publicarAtualizacao(
+                        "OCORRENCIA_ATUALIZADA",
+                        ocorrencia.getId()
+                );
             }
 
             return Optional.of(
@@ -115,6 +125,11 @@ public class DominoOcorrenciaService {
 
         Ocorrencia salva =
                 ocorrenciaRepository.save(ocorrencia);
+
+        publicarAtualizacao(
+                "OCORRENCIA_CRIADA",
+                salva.getId()
+        );
 
         return Optional.of(
                 salva.getId()
@@ -181,5 +196,17 @@ public class DominoOcorrenciaService {
                 + ". Horário informado pela impressora: "
                 + status.horarioAlteracao()
                 + ".";
+    }
+
+    private void publicarAtualizacao(
+            String tipo,
+            Long ocorrenciaId
+    ) {
+        eventPublisher.publishEvent(
+                OcorrenciaAtualizadaEvent.criar(
+                        tipo,
+                        ocorrenciaId
+                )
+        );
     }
 }

@@ -10,7 +10,6 @@ import {
     Activity,
     AlertTriangle,
     ArrowRight,
-    CheckCircle2,
     ClipboardList,
     Droplets,
     Factory,
@@ -62,7 +61,31 @@ function DashboardPage() {
                 const dados =
                     await dashboardService.buscarResumo();
 
-                setResumo(dados);
+                setResumo((anterior) => {
+                    const producoesAnteriores =
+                        anterior?.producoes || [];
+
+                    return {
+                        ...dados,
+                        producoes: (dados?.producoes || []).map(
+                            (producao) => {
+                                const producaoAnterior =
+                                    producoesAnteriores.find(
+                                        (item) =>
+                                            item.producaoId ===
+                                            producao.producaoId
+                                    );
+
+                                return {
+                                    ...producao,
+                                    oee:
+                                        producao.oee ||
+                                        producaoAnterior?.oee,
+                                };
+                            }
+                        ),
+                    };
+                });
                 setErro("");
             } catch (error) {
                 console.error(
@@ -106,6 +129,79 @@ function DashboardPage() {
         });
     }, [carregarResumo]);
 
+    const aplicarAtualizacaoOee = useCallback((oee) => {
+        if (!oee?.producaoId) {
+            return;
+        }
+
+        setResumo((anterior) => {
+            if (!anterior) {
+                return anterior;
+            }
+
+            const producoes = (anterior.producoes || []).map(
+                (producao) =>
+                    producao.producaoId === oee.producaoId
+                        ? {
+                            ...producao,
+                            status: oee.status,
+                            quantidadeTotal: oee.quantidadeTotal,
+                            quantidadeProcessada:
+                            oee.quantidadeProcessada,
+                            quantidadeConcluida:
+                            oee.quantidadeConcluida,
+                            quantidadeRestante:
+                            oee.quantidadeRestante,
+                            percentualProcessado:
+                                calcularPercentual(
+                                    oee.quantidadeProcessada,
+                                    oee.quantidadeTotal
+                                ),
+                            percentualConcluido:
+                                calcularPercentual(
+                                    oee.quantidadeConcluida,
+                                    oee.quantidadeTotal
+                                ),
+                            oee,
+                        }
+                        : producao
+            );
+
+            const quantidadeTotalItens = producoes.reduce(
+                (total, producao) =>
+                    total + (producao.quantidadeTotal || 0),
+                0
+            );
+
+            const quantidadeItensProcessados = producoes.reduce(
+                (total, producao) =>
+                    total + (producao.quantidadeProcessada || 0),
+                0
+            );
+
+            const quantidadeItensConcluidos = producoes.reduce(
+                (total, producao) =>
+                    total + (producao.quantidadeConcluida || 0),
+                0
+            );
+
+            return {
+                ...anterior,
+                producoes,
+                quantidadeTotalItens,
+                quantidadeItensProcessados,
+                quantidadeItensConcluidos,
+                percentualGeralProcessado:
+                    calcularPercentual(
+                        quantidadeItensProcessados,
+                        quantidadeTotalItens
+                    ),
+                atualizadoEm:
+                    oee.calculadoEm || anterior.atualizadoEm,
+            };
+        });
+    }, []);
+
     useEffect(() => {
         if (!token) {
             return undefined;
@@ -142,6 +238,12 @@ function DashboardPage() {
                                 });
                             }
                         }, 400);
+                },
+
+                onOeeAtualizacao: (oee) => {
+                    if (componenteAtivo) {
+                        aplicarAtualizacaoOee(oee);
+                    }
                 },
 
                 onConectado: () => {
@@ -190,7 +292,11 @@ function DashboardPage() {
 
             websocketService.desconectar(client);
         };
-    }, [token, carregarResumo]);
+    }, [
+        token,
+        carregarResumo,
+        aplicarAtualizacaoOee,
+    ]);
 
     useEffect(() => {
         const intervalo = setInterval(() => {
@@ -464,6 +570,48 @@ function DashboardHeader({
                     disponibilidade das impressoras.
                 </p>
             </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <span
+                        className={`h-2 w-2 rounded-full ${
+                            tempoRealConectado
+                                ? "bg-emerald-500"
+                                : "bg-amber-500"
+                        }`}
+                    />
+
+                    <span>
+                        {tempoRealConectado
+                            ? "Atualização em tempo real ativa"
+                            : "Reconectando atualização em tempo real"}
+                    </span>
+
+                    <span className="hidden text-slate-300 sm:inline">
+                        •
+                    </span>
+
+                    <span className="hidden sm:inline">
+                        Atualizado em {formatarDataHora(atualizadoEm)}
+                    </span>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={onRefresh}
+                    disabled={refreshing}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    <RefreshCw
+                        size={14}
+                        className={
+                            refreshing ? "animate-spin" : ""
+                        }
+                    />
+
+                    {refreshing ? "Atualizando..." : "Atualizar"}
+                </button>
+            </div>
         </header>
     );
 }
@@ -721,6 +869,8 @@ function ProducaoRow({ producao, onOpen }) {
                     </span>
                 </div>
 
+                <OeePanel dados={producao.oee} />
+
                 <ProgressBar
                     percentage={percentual}
                     className={status.progress}
@@ -737,6 +887,206 @@ function ProducaoRow({ producao, onOpen }) {
                 </div>
             </div>
         </article>
+    );
+}
+
+function OeePanel({ dados }) {
+    if (!dados) {
+        return (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <p className="text-xs font-semibold text-slate-700">
+                    Carregando indicadores de OEE...
+                </p>
+
+                <p className="mt-1 text-[11px] text-slate-500">
+                    Aguardando a primeira atualização em tempo real.
+                </p>
+            </div>
+        );
+    }
+
+    if (!dados.metaConfigurada) {
+        return (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <p className="text-xs font-semibold text-amber-800">
+                    OEE indisponível
+                </p>
+
+                <p className="mt-1 text-[11px] text-amber-700">
+                    Esta produção não possui taxa-alvo configurada.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="mt-4 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[150px_minmax(0,1fr)]">
+            <OeeGauge
+                value={dados.oeePercentual}
+                provisional={dados.qualidadeProvisoria}
+            />
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <OeeMetric
+                    label="Taxa atual"
+                    value={formatarNumero(
+                        dados.taxaAtualImpressoesMinuto
+                    )}
+                    suffix=" imp/min"
+                    emphasis
+                />
+
+                <OeeMetric
+                    label="Meta"
+                    value={formatarNumero(
+                        dados.taxaAlvoImpressoesMinuto
+                    )}
+                    suffix=" imp/min"
+                />
+
+                <OeeMetric
+                    label="Disponibilidade"
+                    value={formatarPercentual(
+                        dados.disponibilidadePercentual
+                    )}
+                    suffix="%"
+                />
+
+                <OeeMetric
+                    label="Performance"
+                    value={formatarPercentual(
+                        dados.performancePercentual
+                    )}
+                    suffix="%"
+                />
+
+                <OeeMetric
+                    label={
+                        dados.qualidadeProvisoria
+                            ? "Qualidade provisória"
+                            : "Qualidade"
+                    }
+                    value={formatarPercentual(
+                        dados.qualidadePercentual
+                    )}
+                    suffix="%"
+                />
+
+                <OeeMetric
+                    label="Taxa média"
+                    value={formatarNumero(
+                        dados.taxaMediaImpressoesMinuto
+                    )}
+                    suffix=" imp/min"
+                />
+
+                <OeeMetric
+                    label="Impressões físicas"
+                    value={dados.impressoesFisicas ?? 0}
+                />
+
+                <OeeMetric
+                    label="Tempo operando"
+                    value={formatarDuracao(
+                        dados.tempoOperacaoSegundos
+                    )}
+                />
+            </div>
+        </div>
+    );
+}
+
+function OeeGauge({ value, provisional }) {
+    const percentual = limitarPercentual(value);
+    const angulo = -90 + percentual * 1.8;
+    const cor = obterCorOee(percentual);
+
+    return (
+        <div className="flex flex-col items-center justify-center rounded-xl bg-white px-3 py-2 shadow-sm">
+            <svg
+                viewBox="0 0 120 76"
+                className="h-[82px] w-[130px]"
+                role="img"
+                aria-label={`OEE ${formatarPercentual(percentual)}%`}
+            >
+                <path
+                    d="M 10 62 A 50 50 0 0 1 110 62"
+                    fill="none"
+                    stroke="#e2e8f0"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    pathLength="100"
+                />
+
+                <path
+                    d="M 10 62 A 50 50 0 0 1 110 62"
+                    fill="none"
+                    stroke={cor}
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    pathLength="100"
+                    strokeDasharray={`${percentual} 100`}
+                />
+
+                <g
+                    style={{
+                        transform: `rotate(${angulo}deg)`,
+                        transformOrigin: "60px 62px",
+                        transition: "transform 500ms ease",
+                    }}
+                >
+                    <line
+                        x1="60"
+                        y1="62"
+                        x2="60"
+                        y2="27"
+                        stroke="#0f172a"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                    />
+                </g>
+
+                <circle cx="60" cy="62" r="5" fill="#0f172a" />
+            </svg>
+
+            <div className="-mt-3 text-center">
+                <p className="text-xl font-black tracking-tight text-slate-950">
+                    {formatarPercentual(percentual)}%
+                </p>
+
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                    OEE{provisional ? " provisório" : ""}
+                </p>
+            </div>
+        </div>
+    );
+}
+
+function OeeMetric({
+                       label,
+                       value,
+                       suffix = "",
+                       emphasis = false,
+                   }) {
+    return (
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <p className="text-[10px] font-medium text-slate-400">
+                {label}
+            </p>
+
+            <p
+                className={
+                    emphasis
+                        ? "mt-1 text-base font-black text-blue-600"
+                        : "mt-1 text-sm font-bold text-slate-800"
+                }
+            >
+                {value}
+                <span className="text-[10px] font-semibold text-slate-400">
+                    {suffix}
+                </span>
+            </p>
+        </div>
     );
 }
 
@@ -1049,6 +1399,23 @@ function EmptyState({
     );
 }
 
+function calcularPercentual(valor, total) {
+    const quantidade = Number(valor);
+    const quantidadeTotal = Number(total);
+
+    if (
+        !Number.isFinite(quantidade) ||
+        !Number.isFinite(quantidadeTotal) ||
+        quantidadeTotal < 0
+    ) {
+        return 0;
+    }
+
+    return Math.round(
+        (quantidade * 1000) / quantidadeTotal
+    ) / 10;
+}
+
 function limitarPercentual(valor) {
     const numero = Number(valor);
 
@@ -1104,5 +1471,43 @@ function formatarEnum(valor) {
         )
         .join(" ");
 }
+
+function obterCorOee(valor) {
+    if (valor >= 85) {
+        return "#16a34a";
+    }
+
+    if (valor >= 60) {
+        return "#f59e0b";
+    }
+
+    return "#ef4444";
+}
+
+function formatarNumero(valor) {
+    const numero = Number(valor);
+
+    if (!Number.isFinite(numero)) {
+        return "0,0";
+    }
+
+    return new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    }).format(numero);
+}
+
+function formatarDuracao(segundos) {
+    const total = Math.max(0, Number(segundos) || 0);
+    const horas = Math.floor(total / 3600);
+    const minutos = Math.floor((total % 3600) / 60);
+    const restante = Math.floor(total % 60);
+
+    return [horas, minutos, restante]
+        .map((valor) => String(valor).padStart(2, "0"))
+        .join(":");
+}
+
+
 
 export default DashboardPage;

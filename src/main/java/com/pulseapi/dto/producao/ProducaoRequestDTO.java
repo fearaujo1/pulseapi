@@ -1,6 +1,6 @@
 package com.pulseapi.dto.producao;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -19,6 +19,13 @@ public record ProducaoRequestDTO(
         Long equipamentoRetrabalhoId,
 
         Long layoutRetrabalhoId,
+
+        @NotNull(message = "A taxa-alvo é obrigatória")
+        @DecimalMin(
+                value = "0.1",
+                message = "A taxa-alvo deve ser maior que zero"
+        )
+        Double taxaAlvoImpressoesMinuto,
 
         @PositiveOrZero(
                 message = "A validade em dias não pode ser negativa."

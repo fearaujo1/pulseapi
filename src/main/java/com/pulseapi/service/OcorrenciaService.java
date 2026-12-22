@@ -7,8 +7,10 @@ import com.pulseapi.entity.equipamento.Equipamento;
 import com.pulseapi.entity.ocorrencia.Ocorrencia;
 import com.pulseapi.entity.ocorrencia.StatusOcorrencia;
 import com.pulseapi.exception.ResourceNotFoundException;
+import com.pulseapi.event.OcorrenciaAtualizadaEvent;
 import com.pulseapi.repository.EquipamentoRepository;
 import com.pulseapi.repository.OcorrenciaRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,13 +25,17 @@ public class OcorrenciaService {
 
     private final OcorrenciaRepository ocorrenciaRepository;
     private final EquipamentoRepository equipamentoRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OcorrenciaService(OcorrenciaRepository ocorrenciaRepository,
-                             EquipamentoRepository equipamentoRepository) {
+                             EquipamentoRepository equipamentoRepository,
+                             ApplicationEventPublisher eventPublisher) {
         this.ocorrenciaRepository = ocorrenciaRepository;
         this.equipamentoRepository = equipamentoRepository;
+        this.eventPublisher = eventPublisher;
     }
 
+    @Transactional
     public OcorrenciaResponseDTO registrarOcorrencia(OcorrenciaRequestDTO dto) {
         Equipamento equipamento = equipamentoRepository.findById(dto.getEquipamentoId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipamento não encontrado com ID: " + dto.getEquipamentoId()));
@@ -43,6 +49,8 @@ public class OcorrenciaService {
                 .build();
 
         Ocorrencia salva = ocorrenciaRepository.save(ocorrencia);
+
+        publicarAtualizacao("OCORRENCIA_CRIADA", salva.getId());
 
         return toResponseDTO(salva);
     }
@@ -72,6 +80,7 @@ public class OcorrenciaService {
                 .toList();
     }
 
+    @Transactional
     public OcorrenciaResponseDTO atualizar(Long id, OcorrenciaRequestDTO dto) {
         Ocorrencia ocorrencia = ocorrenciaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ocorrência não encontrada com ID: " + id));
@@ -86,17 +95,23 @@ public class OcorrenciaService {
 
         Ocorrencia atualizada = ocorrenciaRepository.save(ocorrencia);
 
+        publicarAtualizacao("OCORRENCIA_ATUALIZADA", atualizada.getId());
+
         return toResponseDTO(atualizada);
     }
 
+    @Transactional
     public void deletar(Long id) {
         Ocorrencia ocorrencia = ocorrenciaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ocorrência não encontrada com ID: " + id));
 
         ocorrenciaRepository.delete(ocorrencia);
+
+        publicarAtualizacao("OCORRENCIA_EXCLUIDA", id);
     }
 
 
+    @Transactional
     public OcorrenciaResponseDTO atualizarStatus(Long id, OcorrenciaStatusDTO dto) {
         Ocorrencia parada = ocorrenciaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ocorrência não encontrada com ID: " + id));
@@ -104,6 +119,8 @@ public class OcorrenciaService {
         parada.setStatus(dto.getStatus());
 
         Ocorrencia atualizada = ocorrenciaRepository.save(parada);
+
+        publicarAtualizacao("OCORRENCIA_STATUS_ALTERADO", atualizada.getId());
 
         return toResponseDTO(atualizada);
     }
@@ -145,6 +162,22 @@ public class OcorrenciaService {
                         .detectadoEm(detectadoEm)
                         .build();
 
-        return ocorrenciaRepository.save(ocorrencia);
+        Ocorrencia salva = ocorrenciaRepository.save(ocorrencia);
+
+        publicarAtualizacao("OCORRENCIA_CRIADA", salva.getId());
+
+        return salva;
+    }
+
+    private void publicarAtualizacao(
+            String tipo,
+            Long ocorrenciaId
+    ) {
+        eventPublisher.publishEvent(
+                OcorrenciaAtualizadaEvent.criar(
+                        tipo,
+                        ocorrenciaId
+                )
+        );
     }
 }

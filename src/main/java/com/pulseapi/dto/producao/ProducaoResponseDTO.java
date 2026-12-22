@@ -10,7 +10,11 @@ public record ProducaoResponseDTO(
         Long versao,
         String codigoOrdem,
         StatusProducao status,
+
         Long quantidadeTotal,
+        Double taxaAlvoImpressoesMinuto,
+        Long tempoOperacaoSegundos,
+        LocalDateTime operacaoIniciadaEm,
         Integer validadeDias,
         String observacoes,
 

@@ -42,6 +42,7 @@ import com.pulseapi.entity.notificacao.TipoNotificacao;
 import com.pulseapi.entity.ocorrencia.Ocorrencia;
 import com.pulseapi.entity.producao.MotivoPausa;
 import com.pulseapi.entity.equipamento.StatusConexaoEquipamento;
+import java.time.Duration;
 
 @Service
 public class ProducaoExecucaoService {
@@ -135,12 +136,10 @@ public class ProducaoExecucaoService {
 
         producao.setStatus(StatusProducao.EM_ANDAMENTO);
         producao.setIniciadaEm(agora);
+        producao.setTempoOperacaoSegundos(0L);
+        iniciarPeriodoOperacional(producao, agora);
         producaoRepository.saveAndFlush(producao);
 
-        /*
-         * Cria até capacidadeBuffer registros no banco.
-         * Ainda não ocorre comunicação com a impressora.
-         */
         abastecerJanelaPrincipal(producao);
 
         List<FilaImpressao> filasCriadas =
@@ -156,19 +155,6 @@ public class ProducaoExecucaoService {
                         .map(FilaImpressao::getId)
                         .toList();
 
-        /*
-         * O evento será processado antes do commit.
-         *
-         * O listener:
-         * 1. Valida a comunicação com a impressora;
-         * 2. Confirma o layout;
-         * 3. Envia os itens ao FIFO;
-         * 4. Executa o Software Print Go;
-         * 5. Deixa o primeiro item pronto para impressão.
-         *
-         * Se qualquer etapa falhar, a exceção cancela esta transação
-         * e a produção permanece no estado PRONTA.
-         */
         eventPublisher.publishEvent(new ProducaoIniciadaEvent(producao.getId(), equipamento.getId()));
 
         publicarAtualizacaoDashboard(
@@ -226,20 +212,11 @@ public class ProducaoExecucaoService {
 
         validarEquipamento(equipamento);
 
-        /*
-         * Primeiro interrompe a capacidade de impressão.
-         *
-         * A esteira deve estar fisicamente parada antes que este
-         * endpoint seja chamado.
-         */
+
         dominoService.desabilitarCabecote(
                 equipamento
         );
 
-        /*
-         * Depois remove todos os dados ainda presentes
-         * no FIFO físico da Domino.
-         */
         dominoService.limparFifo(
                 equipamento
         );
@@ -317,6 +294,10 @@ public class ProducaoExecucaoService {
                 statusAnterior
         );
 
+        LocalDateTime agora = LocalDateTime.now();
+        encerrarPeriodoOperacional(producao, agora);
+        producao.setMotivoPausa(MotivoPausa.MANUAL);
+
         producao.setStatus(
                 StatusProducao.PAUSADA
         );
@@ -335,7 +316,7 @@ public class ProducaoExecucaoService {
                 producao.getStatus(),
                 statusAnterior,
                 filasCanceladas.size(),
-                LocalDateTime.now(),
+                agora,
                 "Produção pausada, cabeçote desabilitado e FIFO limpo com sucesso."
         );
     }
@@ -366,10 +347,6 @@ public class ProducaoExecucaoService {
             );
         }
 
-        /*
-         * Primeiro identificamos o equipamento correspondente
-         * à etapa que será retomada.
-         */
         Equipamento equipamento;
 
         if (statusRetomada
@@ -392,10 +369,6 @@ public class ProducaoExecucaoService {
 
         validarEquipamento(equipamento);
 
-        /*
-         * Impede que a produção seja retomada enquanto
-         * o equipamento permanece marcado como desconectado.
-         */
         if (equipamento.getStatusConexao()
                 != StatusConexaoEquipamento.CONECTADO) {
             throw new BusinessException(
@@ -404,16 +377,15 @@ public class ProducaoExecucaoService {
             );
         }
 
-        /*
-         * Somente depois de todas as validações alteramos
-         * o estado da produção.
-         */
         producao.setStatus(
                 statusRetomada
         );
 
         producao.setStatusAntesPausa(null);
         producao.setMotivoPausa(null);
+
+        LocalDateTime agora = LocalDateTime.now();
+        iniciarPeriodoOperacional(producao, agora);
 
         producaoRepository.saveAndFlush(
                 producao
@@ -569,6 +541,8 @@ public class ProducaoExecucaoService {
 
         LocalDateTime agora =
                 LocalDateTime.now();
+
+        encerrarPeriodoOperacional(producao, agora);
 
         producao.setStatus(
                 StatusProducao.CANCELADA
@@ -854,6 +828,11 @@ public class ProducaoExecucaoService {
                 EtapaFilaProducao.RETRABALHO
         );
 
+        encerrarPeriodoOperacional(
+                producao,
+                LocalDateTime.now()
+        );
+
         producao.setStatus(
                 StatusProducao.AGUARDANDO_AVALIACAO
         );
@@ -950,15 +929,15 @@ public class ProducaoExecucaoService {
             return;
         }
 
-        /*
-         * O último item já teve a impressão confirmada.
-         * Interrompemos o cabeçote antes que outro pulso
-         * tente consumir dados inexistentes.
-         */
         finalizarEtapaFisica(
                 producao.getEquipamentoPrincipal(),
                 producao.getId(),
                 EtapaFilaProducao.PRINCIPAL
+        );
+
+        encerrarPeriodoOperacional(
+                producao,
+                LocalDateTime.now()
         );
 
         producao.setStatus(StatusProducao.AGUARDANDO_AVALIACAO);
@@ -1059,6 +1038,11 @@ public class ProducaoExecucaoService {
 
         producao.setStatus(
                 StatusProducao.EM_RETRABALHO
+        );
+
+        iniciarPeriodoOperacional(
+                producao,
+                LocalDateTime.now()
         );
 
         producaoRepository.saveAndFlush(producao);
@@ -1507,6 +1491,15 @@ public class ProducaoExecucaoService {
                 statusAnterior
         );
 
+        LocalDateTime momentoPausa = ocorridoEm != null
+                ? ocorridoEm
+                : LocalDateTime.now();
+
+        encerrarPeriodoOperacional(
+                producao,
+                momentoPausa
+        );
+
         producao.setStatus(
                 StatusProducao.PAUSADA
         );
@@ -1564,4 +1557,36 @@ public class ProducaoExecucaoService {
         );
     }
 
+
+    private void iniciarPeriodoOperacional(
+            Producao producao,
+            LocalDateTime momento
+    ) {
+        if (producao.getOperacaoIniciadaEm() == null) {
+            producao.setOperacaoIniciadaEm(momento);
+        }
+    }
+
+    private void encerrarPeriodoOperacional(
+            Producao producao,
+            LocalDateTime momento
+    ) {
+        LocalDateTime inicio = producao.getOperacaoIniciadaEm();
+
+        if (inicio == null) {
+            return;
+        }
+
+        long periodo = Math.max(
+                0L,
+                Duration.between(inicio, momento).getSeconds()
+        );
+
+        long acumulado = producao.getTempoOperacaoSegundos() == null
+                ? 0L
+                : producao.getTempoOperacaoSegundos();
+
+        producao.setTempoOperacaoSegundos(acumulado + periodo);
+        producao.setOperacaoIniciadaEm(null);
+    }
 }
