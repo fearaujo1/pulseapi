@@ -2,6 +2,27 @@
 
 Este documento separa problemas conhecidos, validações necessárias e ideias futuras. Antes de trabalhar em um item, confirme no código e tente reproduzi-lo. Atualize o status e registre evidências ao concluir.
 
+## Situação das branches (22/12/2026)
+
+| Branch | Conteúdo | Situação |
+|---|---|---|
+| `feature/oee-indicadores` | OEE, tópico `/topic/oee` e ocorrências em tempo real | Enviada ao GitHub, não mesclada na `main` |
+| `feature/ocorrencia-inicio-parada` | Início da parada com validação por turno (criada a partir da branch de OEE) | Enviada ao GitHub, não mesclada na `main` |
+| `docs/documentacao-projeto` | `CLAUDE.md` e esta pasta `docs/` | Enviada ao GitHub, não mesclada na `main` |
+
+A remoção dos arquivos `.zip` da raiz do repositório ainda não foi commitada.
+
+## Linha de base (antes dos itens críticos)
+
+### Corrigir testes quebrados e lint
+
+- `DominoOcorrenciaServiceTest`: 2 testes falham desde a inclusão de `ApplicationEventPublisher` no construtor de `DominoOcorrenciaService` (o teste não fornece esse mock). Confirmar se a segunda falha ("Equipamento não encontrado com ID: 2") tem a mesma causa.
+- `npm run lint` falha com 30 erros e 2 avisos, em sua maioria variáveis não usadas. Existe também `react-hooks/set-state-in-effect` em `EventoFormModal.jsx`.
+
+### Criar perfil de teste sem monitoramento Domino
+
+`PulseAPIApplicationTests` sobe o contexto completo com o monitoramento habilitado para todos os equipamentos e com o SQL Server local. Criar um perfil `test` que desligue o monitoramento e o agendador da fila, para que `./mvnw test` rode inteiro sem abrir conexões com impressoras.
+
 ## Prioridade crítica
 
 ### Investigar rejeição de dados externos em produções consecutivas
@@ -15,6 +36,7 @@ Este documento separa problemas conhecidos, validações necessárias e ideias f
 - data fora do formato esperado;
 - payload da produção anterior reutilizado;
 - FIFO ou estado online não finalizado entre ordens;
+- ordem da fila calculada como "maior `ordemFila` do equipamento + 1" (`FilaImpressaoService` e `ProducaoExecucaoService`) sem restrição de unicidade por equipamento + `ordem_fila`, sem lock por equipamento e sem `@Version` em `FilaImpressao`;
 - troca de produção antes de concluir/cancelar filas anteriores;
 - campo de texto excedendo o tamanho configurado na Domino;
 - encoding, delimitador ou caractere de controle inesperado.
@@ -65,9 +87,43 @@ A estrutura listada contém poucos testes em relação à criticidade do domíni
 - autorização por perfil;
 - importação CSV válida e inválida.
 
-### Validar datas de ocorrência/evento
+### Separar configuração de desenvolvimento e produção e retirar segredos do código
 
-Existe relato de que o sistema permite cadastrar ocorrência/evento com data inadequada. Confirmar a regra de negócio desejada para passado e futuro. A validação deve existir no backend e ser refletida no frontend, com testes nos limites de data e fuso horário.
+Decisão de 22/12/2026: criar um `.properties` para desenvolvimento e outro para produção. Hoje `application.properties`, versionado no Git, contém literalmente o usuário e a senha do banco e o segredo do JWT. O repositório é privado, mas os segredos devem sair do código mesmo assim.
+
+- Criar `application-dev.properties` e `application-prod.properties` (perfis Spring).
+- Ler senha do banco e segredo do JWT de variáveis de ambiente; nenhum valor real versionado.
+- Trocar a senha e o segredo atuais, pois já constam no histórico do Git.
+- Em produção, não usar `ddl-auto=update`.
+- Incluir na mesma revisão o CORS fixo (`localhost:5173` em `SecurityConfig` e `WebSocketConfig`) e a URL fixa `http://localhost:8080` em `frontend/src/services/api.js`.
+
+### ~~Validar datas de ocorrência/evento~~ — implementado em 22/12/2026
+
+**Branch:** `feature/ocorrencia-inicio-parada`, commit `96473bd` (aguardando merge).
+
+**Causa:** o relato não se aplicava ao código: a ocorrência manual não recebia data do usuário. A necessidade real era permitir que o usuário informe quando a parada começou.
+
+**Regra adotada** (detalhes em `DECISIONS.md`, ADR-007):
+
+- nenhum perfil informa horário futuro (tolerância de 1 minuto para diferença de relógio);
+- ADMIN, GESTOR e SUPERVISOR informam qualquer horário passado;
+- OPERADOR informa apenas o trecho já decorrido do turno atual ou do último turno encerrado, incluindo turnos que atravessam a meia-noite e operadores com mais de um turno;
+- operador sem turno ativo é bloqueado;
+- o horário de ocorrências automáticas não é alterado na edição.
+
+**Testes:** `InicioParadaValidatorTest` (15), `OcorrenciaServiceTest` (4), `OcorrenciaRequestDTOJsonTest` (1). Validação manual pela API em 22/12/2026, com backend local e usuários temporários (removidos depois): cadastro dentro do turno (201), antes do turno (400), futuro (400), sem data (400), operador sem turno (400), supervisor com data de 30 dias atrás (201), edição de ocorrência manual (200) e automática com horário preservado, edição por operador (403).
+
+**Pendente:** testar as telas no navegador; a tela não mostra o intervalo do turno antes de salvar porque o login não devolve os turnos do usuário.
+
+### Fuso horário configurável
+
+Hoje todas as datas usam o fuso do servidor (`LocalDateTime` sem fuso). A validação do início da parada e o OEE dependem disso: se o servidor estiver em um fuso diferente do da fábrica, a regra de turno fica errada.
+
+Proposta: adicionar o fuso desejado nas configurações do sistema (`ConfiguracaoSistema`) e fazer o `Clock` da aplicação (`ClockConfig`) usar esse fuso.
+
+- A lista de fusos não exige dependência nem API externa: o Java já fornece `ZoneId.getAvailableZoneIds()` (base IANA, atualizada com o JDK). Basta um endpoint que devolva essa lista para a tela de configurações.
+- Avaliar o impacto antes de implementar: todos os campos são `LocalDateTime` gravados sem fuso. Trocar o fuso com dados existentes desloca a interpretação dos registros antigos. Definir se a troca será permitida só no setup inicial ou com migração.
+- Revisar os `LocalDateTime.now()` espalhados no código (entidades, services, OEE) para usarem o `Clock` configurado.
 
 ## Média prioridade
 
@@ -99,7 +155,7 @@ Existe relato de que o sistema permite cadastrar ocorrência/evento com data ina
 
 ### Revisar telas ainda marcadas como desenvolvimento
 
-Confirmar no `App.jsx` atual quais rotas ainda usam `EmDesenvolvimentoPage` e decidir se serão implementadas ou removidas do menu. Histórico e produtos já apareceram como candidatos em versões anteriores.
+Confirmado em 22/12/2026: `/produtos` e `/historico` ainda usam `EmDesenvolvimentoPage`. Decidir se serão implementadas ou removidas do menu.
 
 ### Notificações por e-mail
 

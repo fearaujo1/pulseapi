@@ -13,6 +13,26 @@ Antes de executar comandos, confirme:
 
 Use os wrappers do repositório quando existirem. Não instale ou atualize dependências automaticamente para contornar erro de ambiente.
 
+## Comandos disponíveis (22/12/2026)
+
+| Onde | Comando | Observação |
+|---|---|---|
+| Backend | `./mvnw compile` | Compilação |
+| Backend | `./mvnw test -Dtest='!PulseAPIApplicationTests' -Dsurefire.failIfNoSpecifiedTests=false` | Testes unitários sem subir o contexto |
+| Backend | `./mvnw test` | Também roda `PulseAPIApplicationTests`, que sobe o contexto completo com SQL Server e monitoramento Domino ligado. Só rode com as impressoras desligadas ou depois de criar um perfil de teste |
+| Backend | `./mvnw spring-boot:run` | Porta 8080; a inicialização levou cerca de 165 s com as impressoras desligadas |
+| Frontend | `npm run lint` | ESLint (hoje com erros pendentes) |
+| Frontend | `npm run build` | Build de produção (Vite) |
+| Frontend | `npm run dev` / `npm run preview` | Servidores locais |
+
+Não há script de testes no frontend.
+
+**Ambiente da máquina de desenvolvimento:** o `JAVA_HOME` aponta para o JDK 21, mas o `java` do PATH é a versão 1.8. O `mvnw` funciona porque usa o `JAVA_HOME`; ferramentas que chamam `java` direto do PATH vão falhar.
+
+## Teste manual da API com usuários temporários
+
+Quando não houver credenciais de teste, é possível criar usuários temporários direto no banco de desenvolvimento, com hash BCrypt gerado pela biblioteca do projeto e senha aleatória. Marque nome e e-mail como teste (ex.: `[TESTE]`, `teste.*@pulseapi.local`), não exiba tokens nem senhas, e ao final remova os usuários, os vínculos em `usuario_turno` e os registros criados, conferindo as contagens antes e depois.
+
 ## Validação mínima para qualquer alteração
 
 ### Backend

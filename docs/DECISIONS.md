@@ -48,3 +48,19 @@ O dashboard possui carregamento HTTP e atualizações STOMP. O tópico dedicado 
 
 **Consequência:** otimizações de fila e paralelismo só podem ser aceitas com testes de ordenação, idempotência, pausa, retomada, cancelamento e perda de conexão.
 
+## ADR-007 — Início da parada informado pelo usuário e limitado ao turno
+
+**Status:** implementado em `feature/ocorrencia-inicio-parada` (22/12/2026), aguardando merge.
+
+O usuário informa quando a parada começou. O valor é gravado em `detectadoEm`, o mesmo campo usado pelas ocorrências automáticas da Domino, para que relatórios tratem as duas origens da mesma forma. A ocorrência também passa a guardar quem a registrou (`registradoPor`).
+
+Regras, aplicadas no backend por `InicioParadaValidator`:
+
+- não é possível prever uma falha, então nenhum perfil informa horário futuro (tolerância de 1 minuto para diferença entre relógios);
+- ADMIN, GESTOR e SUPERVISOR podem registrar qualquer horário passado, por exemplo paradas esquecidas;
+- OPERADOR, e qualquer perfil fora dos três acima, só registra dentro do trecho já decorrido do turno atual ou do último turno encerrado. Turnos que atravessam a meia-noite terminam no dia seguinte;
+- operador sem turno ativo vinculado não registra parada;
+- o usuário é identificado pelo token, nunca por dado enviado pela tela;
+- o horário de ocorrências automáticas (Domino/sistema) não é alterado na edição.
+
+**Consequência:** o relógio do servidor é a referência. Enquanto o fuso não for configurável (ver backlog), o servidor deve rodar no fuso da fábrica.

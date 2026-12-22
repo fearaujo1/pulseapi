@@ -68,6 +68,10 @@ PulseAPI/
 - Campos temporais e estados fazem parte da auditoria do processo.
 - `@Version` protege contra atualizações concorrentes e não deve ser removido.
 
+### Relógio da aplicação
+
+`config/ClockConfig` expõe um `Clock`. Regras que dependem de "agora" devem recebê-lo por injeção para poderem ser testadas com horário fixo (exemplo: `InicioParadaValidator`). Grande parte do código ainda usa `LocalDateTime.now()` diretamente.
+
 ### Events e WebSocket
 
 - Eventos de domínio desacoplam persistência de atualizações em tempo real e notificações.
@@ -87,6 +91,7 @@ PulseAPI/
 - `monitoring/`: sessões persistentes, reconexão, estado e eventos espontâneos.
 - `DominoOcorrenciaService`: conversão de falhas relevantes em ocorrências.
 - `HistoricoComunicacaoDomino`: rastreabilidade da comunicação.
+- `teste/DominoTcpTestClient`: utilitário manual com método `main`, que fica no código de produção (`src/main`). Não é usado pela aplicação.
 
 ### Regras arquiteturais da integração
 

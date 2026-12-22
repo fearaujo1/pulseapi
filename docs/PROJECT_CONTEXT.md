@@ -20,7 +20,12 @@ O projeto começou como software de estágio/faculdade e evoluiu para uma soluç
 - Agendamentos para monitoramento, fila e atualização de indicadores.
 - Geração de relatórios e PDF.
 
-As versões exatas devem ser confirmadas no `pom.xml`, wrappers e arquivos de configuração antes de executar comandos ou introduzir dependências.
+Versões confirmadas em 22/12/2026 (confira de novo antes de introduzir dependências):
+
+- Spring Boot 4.0.3 e Java 21; Maven 3.9.12 pelo wrapper 3.3.4.
+- O MVC usa Jackson 3 (`tools.jackson`); o Jackson 2 também está no classpath, usado pelo `ObjectMapper` de `JacksonConfig`.
+- mssql-jdbc 12.6.1.jre11, java-jwt 4.4.0, openpdf 3.0.5, springdoc-openapi 2.8.5 (feito para o Boot 3; o Swagger ainda não foi validado no Boot 4).
+- O `pom.xml` usa as coordenadas `com.smartproduction:smart-production-manager` e inclui um driver PostgreSQL sem uso conhecido.
 
 ### Frontend
 
@@ -33,7 +38,7 @@ As versões exatas devem ser confirmadas no `pom.xml`, wrappers e arquivos de co
 - `react-hot-toast` para mensagens.
 - Componentes reutilizáveis por domínio.
 
-As versões exatas devem ser confirmadas em `frontend/package.json` e no lockfile existente.
+Versões confirmadas em 22/12/2026: React 19.2.4, react-router-dom 7.14.2, Vite 8.0.4, Tailwind CSS 4.2.2, @stomp/stompjs 7.4.0, axios 1.15.0, ESLint 9.39.4. Confira de novo em `frontend/package.json` e no lockfile antes de alterar dependências.
 
 ## Capacidades presentes na estrutura atual
 
@@ -47,7 +52,7 @@ As versões exatas devem ser confirmadas em `frontend/package.json` e no lockfil
 - Fila de impressão principal e de retrabalho.
 - Pausa manual e pausa automática por perda de conexão.
 - Retomada, cancelamento, avaliação e retrabalho.
-- Ocorrências manuais e originadas pela integração Domino.
+- Ocorrências manuais e originadas pela integração Domino. Na ocorrência manual o usuário informa o início da parada, limitado ao turno para operadores (ADR-007, em branch).
 - Notificações internas.
 - Dashboard e atualização em tempo real.
 - Relatórios operacionais e exportação em PDF.
@@ -102,7 +107,7 @@ Sempre preserve as regras de acesso existentes nos controllers, rotas e `accessC
 
 ## Situação atual do OEE
 
-O OEE foi implementado no backend e no frontend e já passou por um teste funcional inicial. O cálculo é feito pelo PulseAPI com dados confirmados no próprio sistema. Ele não replica diretamente o medidor interno da Domino.
+O OEE foi implementado no backend e no frontend e já passou por um teste funcional inicial. Em 22/12/2026 o código foi commitado na branch `feature/oee-indicadores`, ainda não mesclada na `main`. O cálculo é feito pelo PulseAPI com dados confirmados no próprio sistema. Ele não replica diretamente o medidor interno da Domino.
 
 - Taxa atual: janela móvel de 60 segundos.
 - Taxa média: impressões físicas divididas pelo tempo efetivamente operacional.
