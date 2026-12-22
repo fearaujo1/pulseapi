@@ -53,6 +53,7 @@ Versões confirmadas em 22/12/2026: React 19.2.4, react-router-dom 7.14.2, Vite 
 - Pausa manual e pausa automática por perda de conexão.
 - Retomada, cancelamento, avaliação e retrabalho.
 - Ocorrências manuais e originadas pela integração Domino. Na ocorrência manual o usuário informa o início da parada, limitado ao turno para operadores (ADR-007, em branch).
+- Fuso horário configurável para todo o sistema, com padrão de Brasília (ADR-008, em branch).
 - Notificações internas.
 - Dashboard e atualização em tempo real.
 - Relatórios operacionais e exportação em PDF.

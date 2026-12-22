@@ -64,3 +64,25 @@ Regras, aplicadas no backend por `InicioParadaValidator`:
 - o horário de ocorrências automáticas (Domino/sistema) não é alterado na edição.
 
 **Consequência:** o relógio do servidor é a referência. Enquanto o fuso não for configurável (ver backlog), o servidor deve rodar no fuso da fábrica.
+
+## ADR-008 — Fuso horário configurável aplicado como fuso padrão da JVM
+
+**Status:** implementado em `feature/fuso-horario` (22/12/2026), aguardando merge.
+
+Todos os horários do sistema seguem um único fuso configurável, com padrão de Brasília (`America/Sao_Paulo`).
+
+O código grava `LocalDateTime` sem fuso e chama `LocalDateTime.now()` em dezenas de pontos, inclusive em `@PrePersist` de entidades, que não recebem injeção. Em vez de reescrever essas chamadas, `FusoHorarioService` aplica o fuso configurado como fuso padrão da JVM:
+
+- o padrão é aplicado em `main()`, antes de o Spring iniciar;
+- o fuso salvo em `ConfiguracaoSistema.fusoHorario` é aplicado depois da criação dos beans e antes de os agendadores começarem;
+- a troca pela tela de configurações (somente ADMIN) vale na hora;
+- o `Clock` da aplicação acompanha o fuso padrão.
+
+A lista de fusos vem de `ZoneId.getAvailableZoneIds()` (base IANA do JDK), filtrada para fusos geográficos e UTC.
+
+**Consequências:**
+
+- registros já gravados não são convertidos: continuam com o horário de parede em que foram gravados;
+- novo código deve continuar usando `LocalDateTime.now()` ou o `Clock` injetado, nunca um fuso fixo;
+- a JVM inteira compartilha o fuso, então o backend não pode atender fábricas em fusos diferentes ao mesmo tempo.
+

@@ -9,6 +9,7 @@ Este documento separa problemas conhecidos, validações necessárias e ideias f
 | `feature/oee-indicadores` | OEE, tópico `/topic/oee` e ocorrências em tempo real | Enviada ao GitHub, não mesclada na `main` |
 | `feature/ocorrencia-inicio-parada` | Início da parada com validação por turno (criada a partir da branch de OEE) | Enviada ao GitHub, não mesclada na `main` |
 | `docs/documentacao-projeto` | `CLAUDE.md` e esta pasta `docs/` | Enviada ao GitHub, não mesclada na `main` |
+| `feature/fuso-horario` | Fuso horário configurável (criada a partir da branch de início da parada) | Enviada ao GitHub, não mesclada na `main` |
 
 A remoção dos arquivos `.zip` da raiz do repositório ainda não foi commitada.
 
@@ -16,8 +17,8 @@ A remoção dos arquivos `.zip` da raiz do repositório ainda não foi commitada
 
 ### Corrigir testes quebrados e lint
 
-- `DominoOcorrenciaServiceTest`: 2 testes falham desde a inclusão de `ApplicationEventPublisher` no construtor de `DominoOcorrenciaService` (o teste não fornece esse mock). Confirmar se a segunda falha ("Equipamento não encontrado com ID: 2") tem a mesma causa.
-- `npm run lint` falha com 30 erros e 2 avisos, em sua maioria variáveis não usadas. Existe também `react-hooks/set-state-in-effect` em `EventoFormModal.jsx`.
+- ~~`DominoOcorrenciaServiceTest`~~ — corrigido em 22/12/2026 (commit `5f198a2`). Faltava o mock de `ApplicationEventPublisher`. A segunda falha era antiga: o teste esperava que o código não catalogado "299" fosse ignorado, mas a regra documentada no serviço é registrar toda falha 1xx/2xx, mesmo sem descrição no mapa. O teste foi ajustado a essa regra.
+- `npm run lint` falha com 30 erros e 2 avisos, em sua maioria variáveis não usadas (incluindo o padrão `icon: Icon`). Existe também `react-hooks/set-state-in-effect` em `EventoFormModal.jsx`.
 
 ### Criar perfil de teste sem monitoramento Domino
 
@@ -115,15 +116,42 @@ Decisão de 22/12/2026: criar um `.properties` para desenvolvimento e outro para
 
 **Pendente:** testar as telas no navegador; a tela não mostra o intervalo do turno antes de salvar porque o login não devolve os turnos do usuário.
 
-### Fuso horário configurável
+### ~~Fuso horário configurável~~ — implementado em 22/12/2026
 
-Hoje todas as datas usam o fuso do servidor (`LocalDateTime` sem fuso). A validação do início da parada e o OEE dependem disso: se o servidor estiver em um fuso diferente do da fábrica, a regra de turno fica errada.
+**Branch:** `feature/fuso-horario`, commit `335e5bc` (aguardando merge). Decisão em `DECISIONS.md`, ADR-008.
 
-Proposta: adicionar o fuso desejado nas configurações do sistema (`ConfiguracaoSistema`) e fazer o `Clock` da aplicação (`ClockConfig`) usar esse fuso.
+- Padrão: horário de Brasília (`America/Sao_Paulo`). O ADMIN escolhe outro fuso em Configurações > Geral.
+- Todos os horários do sistema seguem o fuso configurado, aplicado como fuso padrão da JVM. Não foi preciso alterar as 55 chamadas a `LocalDateTime.now()` nem os `@PrePersist`.
+- Lista de fusos vem do próprio Java (base IANA), sem dependência externa. Só fusos geográficos e UTC são aceitos.
+- A troca vale na hora; registros já gravados não são convertidos.
 
-- A lista de fusos não exige dependência nem API externa: o Java já fornece `ZoneId.getAvailableZoneIds()` (base IANA, atualizada com o JDK). Basta um endpoint que devolva essa lista para a tela de configurações.
-- Avaliar o impacto antes de implementar: todos os campos são `LocalDateTime` gravados sem fuso. Trocar o fuso com dados existentes desloca a interpretação dos registros antigos. Definir se a troca será permitida só no setup inicial ou com migração.
-- Revisar os `LocalDateTime.now()` espalhados no código (entidades, services, OEE) para usarem o `Clock` configurado.
+**Testes:** `FusoHorarioServiceTest` (7). Validação no navegador em 22/12/2026, com usuários temporários removidos depois:
+
+- Configurações mostra o padrão `(UTC-03:00) America/Sao_Paulo` e o horário atual.
+- Troca para `America/Manaus`: horário do sistema passa a 10:14 (Brasília 11:14); `atualizado_em` da configuração e `criado_em` de uma ocorrência nova gravados no horário de Manaus.
+- Registrar parada (operador, Turno A) com Manaus ativo: campo sugere 10:14; 07:30 recusado com intervalo "08:00 até 10:15"; 10:40 bloqueado pelo navegador (seria válido em Brasília); 09:00 gravado.
+- Eventos (supervisor): edição da data de ocorrência manual gravada; ocorrência automática da Domino abre com o campo bloqueado.
+- API: fuso inválido recusado (400); supervisor não altera o fuso (403), mas consulta (200). Fuso restaurado para Brasília ao final.
+
+**Limitações conhecidas:**
+
+- A hora impressa nos logs continua no fuso em que o backend iniciou (o Logback fixa o fuso na inicialização). Reiniciar o backend após trocar o fuso.
+- Trocar o fuso com dados existentes muda a leitura dos registros antigos. Recomendação: definir o fuso no setup inicial e evitar trocas depois.
+- Telas que comparam datas da API com o relógio do navegador (ex.: tempo decorrido no dashboard) ainda usam o fuso do navegador. Revisar se a fábrica e o servidor puderem estar em fusos diferentes.
+
+## Achados de 22/12/2026 ainda não tratados
+
+### Controle de acesso por turno não tem efeito
+
+A tela Configurações > Geral permite ligar "Restrição de horário" e definir a tolerância, e o backend grava `controleAcessoTurnoAtivo` e `toleranciaTurnoMinutos`. Mas nenhum código lê esses valores: o login não restringe o operador ao turno. Decidir se a regra deve ser implementada ou se a opção deve sair da tela.
+
+### Descrição obrigatória sem indicação na tela
+
+O backend exige `descricao` em `OcorrenciaRequestDTO` (`@NotBlank`), mas a tela Registrar parada não marca o campo como obrigatório e não valida antes de enviar. O usuário só descobre pela mensagem de erro.
+
+### SQL Server local lento ou instável
+
+Em 22/12/2026 o backend levou 565 s para iniciar (antes, 165 s) e o pool registrou conexões fechadas ("A conexão está fechada", "Socket closed"). O `sqlcmd` também expirou ao tentar logar. Investigar o serviço do SQL Server e a configuração do Hikari (`maxLifetime`) antes de testes longos, como a validação de OEE.
 
 ## Média prioridade
 

@@ -72,6 +72,8 @@ PulseAPI/
 
 `config/ClockConfig` expõe um `Clock`. Regras que dependem de "agora" devem recebê-lo por injeção para poderem ser testadas com horário fixo (exemplo: `InicioParadaValidator`). Grande parte do código ainda usa `LocalDateTime.now()` diretamente.
 
+O fuso horário de todo o sistema é o fuso padrão da JVM, controlado por `FusoHorarioService` a partir de `ConfiguracaoSistema.fusoHorario` (padrão `America/Sao_Paulo`, ver ADR-008). O `Clock` da aplicação acompanha esse fuso. No frontend, `hooks/useFusoHorario.js` busca o fuso em vigor para calcular "agora" no mesmo fuso do servidor.
+
 ### Events e WebSocket
 
 - Eventos de domínio desacoplam persistência de atualizações em tempo real e notificações.
