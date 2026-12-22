@@ -30,6 +30,16 @@ public class ConfiguracaoSistema {
     )
     private Integer toleranciaTurnoMinutos;
 
+    /*
+     * Fuso horário IANA usado por todo o sistema (ex.: America/Sao_Paulo).
+     * Nulo em bancos anteriores a esta coluna: vale o padrão de Brasília.
+     */
+    @Column(
+            name = "fuso_horario",
+            length = 64
+    )
+    private String fusoHorario;
+
     @Column(
             name = "criado_em",
             nullable = false,
@@ -51,6 +61,10 @@ public class ConfiguracaoSistema {
 
         if (toleranciaTurnoMinutos == null) {
             toleranciaTurnoMinutos = 60;
+        }
+
+        if (fusoHorario == null) {
+            fusoHorario = "America/Sao_Paulo";
         }
 
         LocalDateTime agora = LocalDateTime.now();

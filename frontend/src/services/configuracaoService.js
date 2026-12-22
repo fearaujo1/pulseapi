@@ -45,6 +45,35 @@ export const configuracaoService = {
     },
 
     // =====================================================
+    // FUSO HORÁRIO
+    // =====================================================
+
+    async buscarFusoHorario() {
+        const response = await api.get(
+            "/configuracoes/fuso-horario"
+        );
+
+        return response.data;
+    },
+
+    async listarFusosHorarios() {
+        const response = await api.get(
+            "/configuracoes/fusos-horarios"
+        );
+
+        return response.data;
+    },
+
+    async atualizarFusoHorario(fusoHorario) {
+        const response = await api.put(
+            "/configuracoes/fuso-horario",
+            { fusoHorario }
+        );
+
+        return response.data;
+    },
+
+    // =====================================================
     // TURNOS
     // =====================================================
 

@@ -35,6 +35,7 @@ function RegistrarOcorrenciaForm({
                                      equipamentos = [],
                                      loadingEquipamentos = false,
                                      submitLoading = false,
+                                     fusoHorario = null,
                                  }) {
     const equipamentoOptions =
         equipamentos.map(
@@ -157,7 +158,7 @@ function RegistrarOcorrenciaForm({
                                 value
                             )
                         }
-                        max={dataHoraLocalAgora()}
+                        max={dataHoraLocalAgora(fusoHorario)}
                         helperText="Informe quando a parada começou. Operadores só podem informar horários já decorridos do próprio turno."
                         disabled={submitLoading}
                         required

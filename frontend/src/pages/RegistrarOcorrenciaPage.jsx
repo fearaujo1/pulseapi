@@ -1,5 +1,6 @@
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 
@@ -22,21 +23,42 @@ import {
     dataHoraLocalAgora,
 } from "../components/events/dataHoraLocal.js";
 
-function criarFormInicial() {
+import {
+    useFusoHorario,
+} from "../hooks/useFusoHorario.js";
+
+function criarFormInicial(fusoHorario = null) {
     return {
         titulo: "",
         descricao: "",
         tipo: "FALHA_EQUIPAMENTO",
         equipamentoId: "",
-        detectadoEm: dataHoraLocalAgora(),
+        detectadoEm: dataHoraLocalAgora(fusoHorario),
     };
 }
 
 function RegistrarOcorrenciaPage() {
+    const fusoHorario = useFusoHorario();
+
+    const inicioEditado = useRef(false);
+
     const [
         formData,
         setFormData,
-    ] = useState(criarFormInicial);
+    ] = useState(() =>
+        criarFormInicial(fusoHorario)
+    );
+
+    // Quando o fuso do sistema chega depois da abertura da tela, recalcula o
+    // horário sugerido, desde que o usuário ainda não o tenha alterado.
+    useEffect(() => {
+        if (!fusoHorario || inicioEditado.current) return;
+
+        setFormData((anterior) => ({
+            ...anterior,
+            detectadoEm: dataHoraLocalAgora(fusoHorario),
+        }));
+    }, [fusoHorario]);
 
     const [
         equipamentos,
@@ -95,6 +117,10 @@ function RegistrarOcorrenciaPage() {
         name,
         value
     ) {
+        if (name === "detectadoEm") {
+            inicioEditado.current = true;
+        }
+
         setFormData((anterior) => ({
             ...anterior,
             [name]: value,
@@ -150,8 +176,10 @@ function RegistrarOcorrenciaPage() {
                 "Ocorrência registrada com sucesso!"
             );
 
+            inicioEditado.current = false;
+
             setFormData(
-                criarFormInicial()
+                criarFormInicial(fusoHorario)
             );
         } catch (error) {
             mostrarErro(
@@ -200,6 +228,9 @@ function RegistrarOcorrenciaPage() {
                         }
                         submitLoading={
                             submitLoading
+                        }
+                        fusoHorario={
+                            fusoHorario
                         }
                     />
                 </section>

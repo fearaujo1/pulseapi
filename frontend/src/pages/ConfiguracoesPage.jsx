@@ -6,6 +6,7 @@ import Topbar from "../components/layout/Topbar.jsx";
 import PageHeader from "../components/common/PageHeader.jsx";
 import ConfirmDeleteModal from "../components/common/ConfirmDeleteModal.jsx";
 import ConfiguracaoMenu from "../components/configurations/ConfiguracaoMenu.jsx";
+import { definirFusoHorarioEmCache } from "../hooks/useFusoHorario.js";
 import GeralTab from "../components/configurations/GeralTab.jsx";
 import TurnoModal from "../components/configurations/TurnoModal.jsx";
 import NotificacoesTab from "../components/configurations/NotificacoesTab.jsx";
@@ -30,18 +31,27 @@ function ConfiguracoesPage() {
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [configuracoesNotificacao, setConfiguracoesNotificacao] = useState([]);
     const [savingNotificacoes, setSavingNotificacoes] = useState(false);
+    const [fusoHorario, setFusoHorario] = useState(null);
+    const [fusoSelecionado, setFusoSelecionado] = useState("");
+    const [fusosDisponiveis, setFusosDisponiveis] = useState([]);
+    const [savingFuso, setSavingFuso] = useState(false);
 
     useEffect(() => { carregarDados(); }, []);
 
     async function carregarDados() {
         try {
             setLoading(true);
-            const [empresaData, configData, turnosData, notificacoesData] = await Promise.all([
+            const [empresaData, configData, turnosData, notificacoesData, fusoData, fusosData] = await Promise.all([
                 configuracaoService.buscarEmpresa(),
                 configuracaoService.buscarConfiguracaoGeral(),
                 configuracaoService.listarTurnos(),
                 configuracaoService.listarConfiguracoesNotificacao(),
+                configuracaoService.buscarFusoHorario(),
+                configuracaoService.listarFusosHorarios(),
             ]);
+            setFusoHorario(fusoData);
+            setFusoSelecionado(fusoData?.fusoHorario || "");
+            setFusosDisponiveis(Array.isArray(fusosData) ? fusosData : []);
             setEmpresa(empresaData);
             setConfigGeral({
                 controleAcessoTurnoAtivo: configData.controleAcessoTurnoAtivo,
@@ -93,6 +103,22 @@ function ConfiguracoesPage() {
             mostrarErro(error, "Não foi possível salvar a configuração.");
         } finally {
             setSavingConfig(false);
+        }
+    }
+
+    async function salvarFusoHorario() {
+        if (!fusoSelecionado || fusoSelecionado === fusoHorario?.fusoHorario) return;
+        try {
+            setSavingFuso(true);
+            const atualizado = await configuracaoService.atualizarFusoHorario(fusoSelecionado);
+            setFusoHorario(atualizado);
+            setFusoSelecionado(atualizado.fusoHorario);
+            definirFusoHorarioEmCache(atualizado.fusoHorario);
+            toast.success("Fuso horário atualizado.");
+        } catch (error) {
+            mostrarErro(error, "Não foi possível atualizar o fuso horário.");
+        } finally {
+            setSavingFuso(false);
         }
     }
 
@@ -189,6 +215,12 @@ function ConfiguracoesPage() {
                                     setConfigGeral={setConfigGeral}
                                     salvarConfiguracaoGeral={salvarConfiguracaoGeral}
                                     savingConfig={savingConfig}
+                                    fusoHorario={fusoHorario}
+                                    fusoSelecionado={fusoSelecionado}
+                                    setFusoSelecionado={setFusoSelecionado}
+                                    fusosDisponiveis={fusosDisponiveis}
+                                    salvarFusoHorario={salvarFusoHorario}
+                                    savingFuso={savingFuso}
                                     turnos={turnos}
                                     novoTurno={abrirNovoTurno}
                                     editarTurno={abrirEdicaoTurno}

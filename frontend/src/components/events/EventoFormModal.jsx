@@ -4,6 +4,7 @@ import FormField from "../common/FormField.jsx";
 import { inputClass } from "../common/formStyles.js";
 import { Button, IconButton } from "../common/Button.jsx";
 import { dataHoraLocalAgora, paraInputDataHora } from "./dataHoraLocal.js";
+import { useFusoHorario } from "../../hooks/useFusoHorario.js";
 
 const DESCRICAO_MAX_LENGTH = 255;
 
@@ -17,13 +18,14 @@ function EventoFormModal({
                              equipamentos = [],
                              canChangeStatus = false,
                          }) {
-    const [formData, setFormData] = useState(() => criarFormInicial(initialData));
+    const fusoHorario = useFusoHorario();
+    const [formData, setFormData] = useState(() => criarFormInicial(initialData, fusoHorario));
     const isEditMode = mode === "edit";
 
     // Reinicializa o formulário ao abrir ou mudar os dados iniciais
     useEffect(() => {
-        if (isOpen) setFormData(criarFormInicial(initialData));
-    }, [isOpen, initialData]);
+        if (isOpen) setFormData(criarFormInicial(initialData, fusoHorario));
+    }, [isOpen, initialData, fusoHorario]);
 
     if (!isOpen) return null;
 
@@ -133,7 +135,7 @@ function EventoFormModal({
                                 name="detectadoEm"
                                 value={formData.detectadoEm}
                                 onChange={handleChange}
-                                max={dataHoraLocalAgora()}
+                                max={dataHoraLocalAgora(fusoHorario)}
                                 required={inicioEditavel && !isEditMode}
                                 disabled={loading || !inicioEditavel}
                                 className={inputClass}
@@ -229,7 +231,7 @@ function EventoFormModal({
 }
 
 // Função auxiliar de estado inicial
-function criarFormInicial(initialData) {
+function criarFormInicial(initialData, fusoHorario = null) {
     return {
         titulo: initialData?.titulo || "",
         descricao: initialData?.descricao || "",
@@ -238,7 +240,7 @@ function criarFormInicial(initialData) {
         status: initialData?.status || "ABERTA",
         detectadoEm: initialData
             ? paraInputDataHora(initialData.detectadoEm)
-            : dataHoraLocalAgora(),
+            : dataHoraLocalAgora(fusoHorario),
     };
 }
 

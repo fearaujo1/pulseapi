@@ -1,6 +1,7 @@
-import { Building2, Clock3, Plus, Save, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Building2, Clock3, Globe2, Plus, Save, ShieldCheck } from "lucide-react";
 import { Button } from "../common/Button.jsx";
 import FormField from "../common/FormField.jsx";
+import FloatingSelect from "../common/FloatingSelect.jsx";
 import Toggle from "../common/Toggle.jsx";
 import { inputClass } from "../common/formStyles.js";
 import TurnoRow from "./TurnoRow.jsx";
@@ -14,6 +15,12 @@ function GeralTab({
                       setConfigGeral,
                       salvarConfiguracaoGeral,
                       savingConfig,
+                      fusoHorario,
+                      fusoSelecionado,
+                      setFusoSelecionado,
+                      fusosDisponiveis = [],
+                      salvarFusoHorario,
+                      savingFuso,
                       turnos,
                       novoTurno,
                       editarTurno,
@@ -72,6 +79,62 @@ function GeralTab({
                         onChange={atualizarCampoEmpresa}
                         className="md:col-span-2"
                     />
+                </div>
+            </SettingsCard>
+
+            {/* SEÇÃO: FUSO HORÁRIO */}
+            <SettingsCard
+                icon={Globe2}
+                title="Fuso horário"
+                description="Todos os horários do sistema seguem este fuso"
+                action={
+                    <Button
+                        variant="softPrimary"
+                        size="small"
+                        icon={Save}
+                        loading={savingFuso}
+                        loadingText="Salvando..."
+                        disabled={!fusoSelecionado || fusoSelecionado === fusoHorario?.fusoHorario}
+                        onClick={salvarFusoHorario}
+                    >
+                        Salvar fuso
+                    </Button>
+                }
+            >
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+                    <FloatingSelect
+                        name="fusoHorario"
+                        label="Fuso horário"
+                        value={fusoSelecionado}
+                        options={fusosDisponiveis.map((fuso) => ({
+                            value: fuso.id,
+                            label: `(UTC${fuso.deslocamento}) ${fuso.id.replaceAll("_", " ")}`,
+                            searchText: `${fuso.id} ${fuso.id.replaceAll("_", " ")} ${fuso.deslocamento}`,
+                        }))}
+                        onChange={setFusoSelecionado}
+                        filter
+                        filterPlaceholder="Pesquisar por cidade ou UTC..."
+                        emptyMessage="Nenhum fuso encontrado"
+                        disabled={savingFuso}
+                    />
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <p className="text-xs text-slate-500">Horário atual do sistema</p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                            {formatarAgora(fusoHorario?.agora)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                            {fusoHorario ? `UTC${fusoHorario.deslocamento}` : "—"}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-3 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                    <p className="text-[11px] leading-5 text-amber-700">
+                        O padrão é o horário de Brasília. A mudança vale imediatamente para novos registros,
+                        turnos e indicadores. Registros já gravados não são convertidos e continuam com o horário original.
+                    </p>
                 </div>
             </SettingsCard>
 
@@ -162,6 +225,13 @@ function GeralTab({
             </SettingsCard>
         </div>
     );
+}
+
+function formatarAgora(agora) {
+    if (!agora) return "—";
+    const [data, hora] = String(agora).split("T");
+    const [ano, mes, dia] = data.split("-");
+    return `${dia}/${mes}/${ano} ${hora.slice(0, 5)}`;
 }
 
 {/* COMPONENTES AUXILIARES COESOS */}
