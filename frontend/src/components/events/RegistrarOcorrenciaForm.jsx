@@ -7,6 +7,7 @@ import {
 import FloatingInput from "../common/FloatingInput.jsx";
 import FloatingSelect from "../common/FloatingSelect.jsx";
 import FloatingTextarea from "../common/FloatingTextarea.jsx";
+import { dataHoraLocalAgora } from "./dataHoraLocal.js";
 
 const tipoOptions = [
     {
@@ -140,6 +141,24 @@ function RegistrarOcorrenciaForm({
                         }
                         loadingText="Carregando equipamentos..."
                         emptyMessage="Nenhum equipamento encontrado"
+                        disabled={submitLoading}
+                        required
+                        className="md:col-span-2"
+                    />
+
+                    <FloatingInput
+                        name="detectadoEm"
+                        label="Início da parada"
+                        type="datetime-local"
+                        value={formData.detectadoEm}
+                        onChange={(value) =>
+                            onChange(
+                                "detectadoEm",
+                                value
+                            )
+                        }
+                        max={dataHoraLocalAgora()}
+                        helperText="Informe quando a parada começou. Operadores só podem informar horários já decorridos do próprio turno."
                         disabled={submitLoading}
                         required
                         className="md:col-span-2"

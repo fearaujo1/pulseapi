@@ -122,4 +122,17 @@ public interface FilaImpressaoRepository
             Long producaoId,
             Collection<StatusFilaImpressao> status
     );
+
+    long countByProducaoItemProducaoIdAndStatusAndImpressoEmBetween(
+            Long producaoId,
+            StatusFilaImpressao status,
+            LocalDateTime inicio,
+            LocalDateTime fim
+    );
+
+    long countByProducaoItemProducaoIdAndEtapaProducaoAndStatus(
+            Long producaoId,
+            EtapaFilaProducao etapaProducao,
+            StatusFilaImpressao status
+    );
 }

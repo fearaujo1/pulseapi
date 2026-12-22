@@ -1,97 +1,173 @@
 import { Client } from "@stomp/stompjs";
 
-const WEBSOCKET_URL = "ws://localhost:8080/ws";
+const WS_PROTOCOL =
+    window.location.protocol === "https:"
+        ? "wss:"
+        : "ws:";
 
-export const websocketService = {
-    conectarDashboard({
+const WEBSOCKET_URL =
+    import.meta.env.VITE_WEBSOCKET_URL ||
+    `${WS_PROTOCOL}//${window.location.hostname}:8080/ws`;
+
+function criarCliente({
                           token,
-                          onAtualizacao,
+                          topicos,
                           onConectado,
                           onDesconectado,
                           onErro,
                       }) {
-        if (!token) {
-            return null;
-        }
+    if (!token) {
+        return null;
+    }
 
-        const client = new Client({
-            brokerURL: WEBSOCKET_URL,
+    const client = new Client({
+        brokerURL: WEBSOCKET_URL,
 
-            connectHeaders: {
-                Authorization: `Bearer ${token}`,
-            },
+        connectHeaders: {
+            Authorization: `Bearer ${token}`,
+        },
 
-            reconnectDelay: 5000,
-            heartbeatIncoming: 10000,
-            heartbeatOutgoing: 10000,
+        reconnectDelay: 5000,
+        heartbeatIncoming: 10000,
+        heartbeatOutgoing: 10000,
 
-            debug: () => {
-                /*
-                 * Deixe vazio em produção.
-                 * Para depuração:
-                 *
-                 * console.log("[STOMP]", mensagem);
-                 */
-            },
+        debug: () => {
+            /*
+             * Para depuração, utilize:
+             *
+             * console.log("[STOMP]", mensagem);
+             */
+        },
 
-            onConnect: () => {
-                onConectado?.();
+        onConnect: () => {
+            onConectado?.();
 
+            topicos.forEach((topico) => {
                 client.subscribe(
-                    "/topic/dashboard",
+                    topico.destino,
                     (mensagem) => {
                         try {
-                            const evento =
-                                JSON.parse(mensagem.body);
+                            const dados = JSON.parse(
+                                mensagem.body
+                            );
 
-                            onAtualizacao?.(evento);
+                            topico.onMensagem?.(dados);
                         } catch (error) {
                             console.error(
-                                "Não foi possível interpretar a atualização do Dashboard:",
+                                topico.mensagemErro,
                                 error
                             );
                         }
                     }
                 );
-            },
+            });
+        },
 
-            onDisconnect: () => {
-                onDesconectado?.();
-            },
+        onDisconnect: () => {
+            onDesconectado?.();
+        },
 
-            onWebSocketClose: () => {
-                onDesconectado?.();
-            },
+        onWebSocketClose: () => {
+            onDesconectado?.();
+        },
 
-            onStompError: (frame) => {
-                const erro =
-                    frame.headers?.message ||
-                    frame.body ||
-                    "Erro na conexão em tempo real.";
+        onStompError: (frame) => {
+            const erro =
+                frame.headers?.message ||
+                frame.body ||
+                "Erro na conexão em tempo real.";
 
-                console.error(
-                    "Erro STOMP:",
-                    erro
-                );
+            console.error(
+                "Erro STOMP:",
+                erro
+            );
 
-                onErro?.(erro);
-            },
+            onErro?.(erro);
+        },
 
-            onWebSocketError: (error) => {
-                console.error(
-                    "Erro no WebSocket:",
-                    error
-                );
+        onWebSocketError: (error) => {
+            console.error(
+                "Erro no WebSocket:",
+                error
+            );
 
-                onErro?.(
-                    "Não foi possível estabelecer a conexão em tempo real."
-                );
-            },
+            onErro?.(
+                "Não foi possível estabelecer a conexão em tempo real."
+            );
+        },
+    });
+
+    client.activate();
+
+    return client;
+}
+
+export const websocketService = {
+    conectarDashboard({
+                          token,
+                          onAtualizacao,
+                          onOeeAtualizacao,
+                          onConectado,
+                          onDesconectado,
+                          onErro,
+                      }) {
+        return criarCliente({
+            token,
+            onConectado,
+            onDesconectado,
+            onErro,
+
+            topicos: [
+                {
+                    destino: "/topic/dashboard",
+
+                    onMensagem: (evento) => {
+                        onAtualizacao?.(evento);
+                    },
+
+                    mensagemErro:
+                        "Não foi possível interpretar a atualização do Dashboard:",
+                },
+                {
+                    destino: "/topic/oee",
+
+                    onMensagem: (oee) => {
+                        onOeeAtualizacao?.(oee);
+                    },
+
+                    mensagemErro:
+                        "Não foi possível interpretar a atualização de OEE:",
+                },
+            ],
         });
+    },
 
-        client.activate();
+    conectarOcorrencias({
+                            token,
+                            onAtualizacao,
+                            onConectado,
+                            onDesconectado,
+                            onErro,
+                        }) {
+        return criarCliente({
+            token,
+            onConectado,
+            onDesconectado,
+            onErro,
 
-        return client;
+            topicos: [
+                {
+                    destino: "/topic/ocorrencias",
+
+                    onMensagem: (evento) => {
+                        onAtualizacao?.(evento);
+                    },
+
+                    mensagemErro:
+                        "Não foi possível interpretar a atualização de ocorrências:",
+                },
+            ],
+        });
     },
 
     async desconectar(client) {

@@ -47,20 +47,18 @@ public class DashboardService {
     private final ProducaoRepository producaoRepository;
     private final ProducaoItemRepository itemRepository;
     private final DominoService dominoService;
+    private final OeeService oeeService;
 
     public DashboardService(
             ProducaoRepository producaoRepository,
             ProducaoItemRepository itemRepository,
-            DominoService dominoService
+            DominoService dominoService,
+            OeeService oeeService
     ) {
-        this.producaoRepository =
-                producaoRepository;
-
-        this.itemRepository =
-                itemRepository;
-
-        this.dominoService =
-                dominoService;
+        this.producaoRepository = producaoRepository;
+        this.itemRepository = itemRepository;
+        this.dominoService = dominoService;
+        this.oeeService = oeeService;
     }
 
     public DashboardResumoResponseDTO buscarResumo() {
@@ -122,6 +120,8 @@ public class DashboardService {
                             quantidadeTotal
                     );
 
+
+
             Equipamento equipamentoPrincipal =
                     producao.getEquipamentoPrincipal();
 
@@ -144,7 +144,8 @@ public class DashboardService {
                             quantidadeRestante,
 
                             percentualProcessado,
-                            percentualConcluido
+                            percentualConcluido,
+                            oeeService.calcular(producao.getId())
                     )
             );
 

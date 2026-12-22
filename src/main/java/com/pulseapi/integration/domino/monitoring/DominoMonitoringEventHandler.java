@@ -191,16 +191,13 @@ public class DominoMonitoringEventHandler {
                 return;
             }
 
-            /*
-             * Heartbeats repetidos não precisam consultar nem
-             * atualizar o banco.
-             */
-            if (change.transition()
-                    == DominoStatusTransition.FALHA_REPETIDA) {
-                return;
-            }
-
             if (categoria == '1' || categoria == '2') {
+                /*
+                 * Mesmo uma falha repetida deve chegar ao serviço. A
+                 * deduplicação é feita no banco: uma ocorrência ainda
+                 * ativa é reutilizada; se a anterior já foi resolvida ou
+                 * cancelada, uma nova ocorrência é criada.
+                 */
                 ocorrenciaService
                         .registrarOuAtualizarFalha(
                                 endpoint.equipamentoId(),

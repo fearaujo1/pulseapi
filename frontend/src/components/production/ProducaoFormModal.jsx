@@ -1,32 +1,10 @@
-import {
-    useEffect,
-    useMemo,
-    useState,
-} from "react";
-
-import {
-    Factory,
-    Loader2,
-    X,
-} from "lucide-react";
-
+import { useEffect, useMemo, useState, } from "react";
+import { Factory, Loader2, X, } from "lucide-react";
 import toast from "react-hot-toast";
-
-import {
-    equipamentosService,
-} from "../../services/equipamentosService.js";
-
-import {
-    layoutImpressaoService,
-} from "../../services/layoutImpressaoService.js";
-
-import {
-    linhaService,
-} from "../../services/linhaService.js";
-
-import {
-    plantaService,
-} from "../../services/plantaService.js";
+import { equipamentosService } from "../../services/equipamentosService.js";
+import { layoutImpressaoService } from "../../services/layoutImpressaoService.js";
+import { linhaService } from "../../services/linhaService.js";
+import { plantaService } from "../../services/plantaService.js";
 
 const FORM_INICIAL = {
     plantaId: "",
@@ -37,6 +15,7 @@ const FORM_INICIAL = {
     layoutRetrabalhoId: "",
     validadeDias: "",
     observacoes: "",
+    taxaAlvoImpressoesMinuto: "",
 };
 function ProducaoFormModal({
                                isOpen,
@@ -524,6 +503,20 @@ function ProducaoFormModal({
             return;
         }
 
+        const taxaAlvoImpressoesMinuto = Number(
+            form.taxaAlvoImpressoesMinuto
+        );
+
+        if (
+            !Number.isFinite(taxaAlvoImpressoesMinuto) ||
+            taxaAlvoImpressoesMinuto <= 0
+        ) {
+            toast.error(
+                "Informe uma taxa-alvo de impressão maior que zero."
+            );
+            return;
+        }
+
         const payload = {
             linhaId: Number(form.linhaId),
             equipamentoPrincipalId:
@@ -541,6 +534,7 @@ function ProducaoFormModal({
             validadeDias,
             observacoes:
                 form.observacoes.trim() || null,
+            taxaAlvoImpressoesMinuto,
         };
 
         await onSubmit(payload);
@@ -769,6 +763,40 @@ function ProducaoFormModal({
                                 </Field>
                             </div>
                         </section>
+
+                        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <Field label="Taxa-alvo (impressões/minuto)">
+                                    <input
+                                        type="number"
+                                        min="0.1"
+                                        step="0.1"
+                                        value={form.taxaAlvoImpressoesMinuto}
+                                        onChange={(event) =>
+                                            atualizarCampo(
+                                                "taxaAlvoImpressoesMinuto",
+                                                event.target.value
+                                            )
+                                        }
+                                        disabled={submitLoading}
+                                        required
+                                        placeholder="Ex.: 60"
+                                        className={inputClass}
+                                    />
+                                </Field>
+
+                                <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                                    <p className="text-xs font-semibold text-blue-900">
+                                        Referência de performance
+                                    </p>
+
+                                    <p className="mt-1 text-xs leading-5 text-blue-700">
+                                        Informe a velocidade esperada para esta produção.
+                                        O PulseAPI usará esse valor no cálculo da performance e do OEE.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
 
                         <section>
                             <SectionTitle

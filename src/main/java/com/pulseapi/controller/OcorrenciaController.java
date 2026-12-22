@@ -3,11 +3,13 @@ package com.pulseapi.controller;
 import com.pulseapi.dto.ocorrencia.OcorrenciaRequestDTO;
 import com.pulseapi.dto.ocorrencia.OcorrenciaResponseDTO;
 import com.pulseapi.dto.ocorrencia.OcorrenciaStatusDTO;
+import com.pulseapi.entity.usuario.Usuario;
 import com.pulseapi.service.OcorrenciaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -42,16 +44,18 @@ public class OcorrenciaController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTOR', 'SUPERVISOR', 'OPERADOR')")
     @PostMapping
-    public ResponseEntity<OcorrenciaResponseDTO> cadastrar(@RequestBody @Valid OcorrenciaRequestDTO dto) {
-        OcorrenciaResponseDTO response = ocorrenciaService.registrarOcorrencia(dto);
+    public ResponseEntity<OcorrenciaResponseDTO> cadastrar(@RequestBody @Valid OcorrenciaRequestDTO dto,
+                                                           @AuthenticationPrincipal Usuario usuario) {
+        OcorrenciaResponseDTO response = ocorrenciaService.registrarOcorrencia(dto, usuario);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTOR', 'SUPERVISOR')")
     @PutMapping("/{id}")
     public ResponseEntity<OcorrenciaResponseDTO> atualizar(@PathVariable Long id,
-                                                           @RequestBody @Valid OcorrenciaRequestDTO dto) {
-        return ResponseEntity.ok(ocorrenciaService.atualizar(id, dto));
+                                                           @RequestBody @Valid OcorrenciaRequestDTO dto,
+                                                           @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(ocorrenciaService.atualizar(id, dto, usuario));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTOR', 'SUPERVISOR')")

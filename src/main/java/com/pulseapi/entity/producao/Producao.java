@@ -173,6 +173,20 @@ public class Producao {
     )
     private LocalDateTime atualizadoEm;
 
+    @Column(name = "taxa_alvo_impressoes_minuto")
+    private Double taxaAlvoImpressoesMinuto;
+
+    @Builder.Default
+    @Column(
+            name = "tempo_operacao_segundos",
+            nullable = false,
+            columnDefinition = "BIGINT DEFAULT 0"
+    )
+    private Long tempoOperacaoSegundos = 0L;
+
+    @Column(name = "operacao_iniciada_em")
+    private LocalDateTime operacaoIniciadaEm;
+
     @PrePersist
     public void prePersist() {
         LocalDateTime agora =
@@ -184,6 +198,10 @@ public class Producao {
         if (status == null) {
             status =
                     StatusProducao.AGUARDANDO_DADOS;
+        }
+
+        if (tempoOperacaoSegundos == null) {
+            tempoOperacaoSegundos = 0L;
         }
     }
 

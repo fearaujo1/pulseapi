@@ -25,6 +25,13 @@ public class DashboardWebSocketListener {
     public void publicar(
             DashboardAtualizadoEvent evento
     ) {
+
+        if ("ITEM_IMPRESSO".equals(evento.tipo())
+                || "ITEM_RETRABALHO_IMPRESSO".equals(evento.tipo())) {
+            /* O tópico /topic/oee publica essa atualização sem consultar a máquina. */
+            return;
+        }
+
         AtualizacaoTempoRealDTO mensagem =
                 new AtualizacaoTempoRealDTO(
                         evento.tipo(),

@@ -18,18 +18,25 @@ import {
     ocorrenciaService,
 } from "../services/ocorrenciaService.js";
 
-const initialForm = {
-    titulo: "",
-    descricao: "",
-    tipo: "FALHA_EQUIPAMENTO",
-    equipamentoId: "",
-};
+import {
+    dataHoraLocalAgora,
+} from "../components/events/dataHoraLocal.js";
+
+function criarFormInicial() {
+    return {
+        titulo: "",
+        descricao: "",
+        tipo: "FALHA_EQUIPAMENTO",
+        equipamentoId: "",
+        detectadoEm: dataHoraLocalAgora(),
+    };
+}
 
 function RegistrarOcorrenciaPage() {
     const [
         formData,
         setFormData,
-    ] = useState(initialForm);
+    ] = useState(criarFormInicial);
 
     const [
         equipamentos,
@@ -118,6 +125,13 @@ function RegistrarOcorrenciaPage() {
             return;
         }
 
+        if (!formData.detectadoEm) {
+            toast.error(
+                "Informe quando a parada começou."
+            );
+            return;
+        }
+
         try {
             setSubmitLoading(true);
 
@@ -136,9 +150,9 @@ function RegistrarOcorrenciaPage() {
                 "Ocorrência registrada com sucesso!"
             );
 
-            setFormData({
-                ...initialForm,
-            });
+            setFormData(
+                criarFormInicial()
+            );
         } catch (error) {
             mostrarErro(
                 error,

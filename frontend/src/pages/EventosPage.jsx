@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {AlertTriangle, ClipboardList, OctagonX, Plus, Wrench} from "lucide-react";
 import toast from "react-hot-toast";
 import { ACOES, podeExecutar } from "../config/accessControl.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { equipamentosService } from "../services/equipamentosService.js";
 import { ocorrenciaService } from "../services/ocorrenciaService.js";
+import { websocketService } from "../services/websocketService.js";
 import Topbar from "../components/layout/Topbar.jsx";
 import EventoFilters from "../components/events/EventoFilters.jsx";
 import EventoFormModal from "../components/events/EventoFormModal.jsx";
@@ -18,7 +19,7 @@ import ContentCard from "../components/common/ContentCard.jsx";
 import usePagination from "../hooks/usePagination.js";
 
 function EventosPage() {
-    const { usuario } = useAuth();
+    const { usuario, token } = useAuth();
     const perfil = usuario?.perfil;
     const podeCriar = podeExecutar(perfil, ACOES.EVENTO_CRIAR);
     const podeEditar = podeExecutar(perfil, ACOES.EVENTO_EDITAR);
@@ -37,17 +38,28 @@ function EventosPage() {
     const [submitLoading, setSubmitLoading] = useState(false);
     const [eventoToDelete, setEventoToDelete] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const atualizacaoPendenteRef = useRef(null);
 
-    const carregarEventos = useCallback(async () => {
+    const carregarEventos = useCallback(async ({ silencioso = false, mostrarMensagemErro = true } = {}) => {
         try {
-            setLoading(true);
+            if (!silencioso) {
+                setLoading(true);
+            }
+
             const data = await ocorrenciaService.listar();
             setEventos(Array.isArray(data) ? data : []);
         } catch (error) {
-            mostrarErro(error, "Não foi possível carregar as ocorrências.");
-            setEventos([]);
+            if (mostrarMensagemErro) {
+                mostrarErro(error, "Não foi possível carregar as ocorrências.");
+            }
+
+            if (!silencioso) {
+                setEventos([]);
+            }
         } finally {
-            setLoading(false);
+            if (!silencioso) {
+                setLoading(false);
+            }
         }
     }, []);
 
@@ -62,6 +74,74 @@ function EventosPage() {
     }, []);
 
     useEffect(() => { carregarEventos(); carregarEquipamentos(); }, [carregarEventos, carregarEquipamentos]);
+
+    useEffect(() => {
+        if (!token) {
+            return undefined;
+        }
+
+        let componenteAtivo = true;
+
+        const client = websocketService.conectarOcorrencias({
+            token,
+            onAtualizacao: () => {
+                if (!componenteAtivo) {
+                    return;
+                }
+
+                if (atualizacaoPendenteRef.current) {
+                    clearTimeout(atualizacaoPendenteRef.current);
+                }
+
+                atualizacaoPendenteRef.current = setTimeout(() => {
+                    if (componenteAtivo) {
+                        carregarEventos({
+                            silencioso: true,
+                            mostrarMensagemErro: false,
+                        });
+                    }
+                }, 300);
+            },
+            onConectado: () => {
+                console.info(
+                    "Ocorrências conectadas às atualizações em tempo real."
+                );
+            },
+            onDesconectado: () => {
+                console.warn(
+                    "Ocorrências desconectadas das atualizações em tempo real."
+                );
+            },
+            onErro: (mensagem) => {
+                console.error(
+                    "Atualização de ocorrências em tempo real indisponível:",
+                    mensagem
+                );
+            },
+        });
+
+        return () => {
+            componenteAtivo = false;
+
+            if (atualizacaoPendenteRef.current) {
+                clearTimeout(atualizacaoPendenteRef.current);
+                atualizacaoPendenteRef.current = null;
+            }
+
+            websocketService.desconectar(client);
+        };
+    }, [token, carregarEventos]);
+
+    useEffect(() => {
+        const intervalo = setInterval(() => {
+            carregarEventos({
+                silencioso: true,
+                mostrarMensagemErro: false,
+            });
+        }, 60000);
+
+        return () => clearInterval(intervalo);
+    }, [carregarEventos]);
 
     const eventosFiltrados = useMemo(() => {
         const termo = search.trim().toLowerCase();
@@ -114,7 +194,7 @@ function EventosPage() {
         if (!podeCriar) return negar();
         try {
             setSubmitLoading(true);
-            await ocorrenciaService.criar({ titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), status: "ABERTA" });
+            await ocorrenciaService.criar({ titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), detectadoEm: formData.detectadoEm, status: "ABERTA" });
             fecharFormulario();
             await carregarEventos();
             toast.success("Ocorrência criada com sucesso!");
@@ -128,7 +208,7 @@ function EventosPage() {
         if (statusFoiAlterado && !podeAlterarStatus) return negar();
         try {
             setSubmitLoading(true);
-            await ocorrenciaService.atualizar(selectedEvento.id, { titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId) });
+            await ocorrenciaService.atualizar(selectedEvento.id, { titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), detectadoEm: formData.detectadoEm || null });
             if (statusFoiAlterado) await ocorrenciaService.atualizarStatus(selectedEvento.id, formData.status);
             fecharFormulario();
             await carregarEventos();

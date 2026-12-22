@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Collection;
 import java.util.Optional;
@@ -30,6 +31,9 @@ class DominoOcorrenciaServiceTest {
 
     @Mock
     private EquipamentoRepository equipamentoRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private DominoOcorrenciaService service;
@@ -142,8 +146,19 @@ class DominoOcorrenciaServiceTest {
         verifyNoInteractions(equipamentoRepository);
     }
 
+    /*
+     * Códigos 1xx/2xx ainda não catalogados continuam sendo falhas da
+     * impressora e são registrados (regra documentada em
+     * DominoOcorrenciaService.registrarOuAtualizarFalha).
+     */
     @Test
-    void deveIgnorarCodigoDesconhecidoDoSimulador() {
+    void deveRegistrarFalhaComCodigoAindaNaoCatalogado() {
+        Equipamento equipamento = Equipamento.builder()
+                .id(2L)
+                .nome("Simulador")
+                .codigo("EQP-002")
+                .build();
+
         DominoStatusResponse status =
                 new DominoStatusResponse(
                         "299",
@@ -153,15 +168,27 @@ class DominoOcorrenciaServiceTest {
                         "CRITICA"
                 );
 
+        when(buscarOcorrenciaAtiva("99"))
+                .thenReturn(Optional.empty());
+
+        when(equipamentoRepository.findById(2L))
+                .thenReturn(Optional.of(equipamento));
+
+        when(ocorrenciaRepository.save(any(Ocorrencia.class)))
+                .thenAnswer(invocation -> {
+                    Ocorrencia ocorrencia = invocation.getArgument(0);
+                    ocorrencia.setId(11L);
+                    return ocorrencia;
+                });
+
         Optional<Long> resultado =
                 service.registrarOuAtualizarFalha(
                         2L,
                         status
                 );
 
-        assertTrue(resultado.isEmpty());
-        verifyNoInteractions(ocorrenciaRepository);
-        verifyNoInteractions(equipamentoRepository);
+        assertEquals(Optional.of(11L), resultado);
+        verify(eventPublisher).publishEvent(any(Object.class));
     }
 
     @SuppressWarnings("unchecked")
