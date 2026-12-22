@@ -6,12 +6,12 @@ Este documento separa problemas conhecidos, validações necessárias e ideias f
 
 | Branch | Conteúdo | Situação |
 |---|---|---|
-| `feature/oee-indicadores` | OEE, tópico `/topic/oee` e ocorrências em tempo real | Enviada ao GitHub, não mesclada na `main` |
-| `feature/ocorrencia-inicio-parada` | Início da parada com validação por turno (criada a partir da branch de OEE) | Enviada ao GitHub, não mesclada na `main` |
-| `docs/documentacao-projeto` | `CLAUDE.md` e esta pasta `docs/` | Enviada ao GitHub, não mesclada na `main` |
-| `feature/fuso-horario` | Fuso horário configurável (criada a partir da branch de início da parada) | Enviada ao GitHub, não mesclada na `main` |
+| `feature/oee-indicadores` | OEE, tópico `/topic/oee` e ocorrências em tempo real | Mesclada na `main` em 22/12/2026 (via `feature/ocorrencia-inicio-parada`) |
+| `feature/ocorrencia-inicio-parada` | Início da parada com validação por turno e correção do `DominoOcorrenciaServiceTest` | Mesclada na `main` em 22/12/2026 |
+| `docs/documentacao-projeto` | `CLAUDE.md` e esta pasta `docs/` | Mesclada na `main` em 22/12/2026 |
+| `feature/fuso-horario` | Fuso horário configurável | Enviada ao GitHub, aguardando merge |
 
-A remoção dos arquivos `.zip` da raiz do repositório ainda não foi commitada.
+A remoção dos arquivos `.zip` da raiz do repositório foi commitada na `main` em 22/12/2026.
 
 ## Linha de base (antes dos itens críticos)
 
