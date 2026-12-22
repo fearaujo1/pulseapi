@@ -194,7 +194,7 @@ function EventosPage() {
         if (!podeCriar) return negar();
         try {
             setSubmitLoading(true);
-            await ocorrenciaService.criar({ titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), status: "ABERTA" });
+            await ocorrenciaService.criar({ titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), detectadoEm: formData.detectadoEm, status: "ABERTA" });
             fecharFormulario();
             await carregarEventos();
             toast.success("Ocorrência criada com sucesso!");
@@ -208,7 +208,7 @@ function EventosPage() {
         if (statusFoiAlterado && !podeAlterarStatus) return negar();
         try {
             setSubmitLoading(true);
-            await ocorrenciaService.atualizar(selectedEvento.id, { titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId) });
+            await ocorrenciaService.atualizar(selectedEvento.id, { titulo: formData.titulo, descricao: formData.descricao, tipo: formData.tipo, equipamentoId: Number(formData.equipamentoId), detectadoEm: formData.detectadoEm || null });
             if (statusFoiAlterado) await ocorrenciaService.atualizarStatus(selectedEvento.id, formData.status);
             fecharFormulario();
             await carregarEventos();

@@ -3,6 +3,7 @@ import { AlertTriangle, X } from "lucide-react";
 import FormField from "../common/FormField.jsx";
 import { inputClass } from "../common/formStyles.js";
 import { Button, IconButton } from "../common/Button.jsx";
+import { dataHoraLocalAgora, paraInputDataHora } from "./dataHoraLocal.js";
 
 const DESCRICAO_MAX_LENGTH = 255;
 
@@ -38,6 +39,9 @@ function EventoFormModal({
     }
 
     const restantes = DESCRICAO_MAX_LENGTH - formData.descricao.length;
+
+    // O início de ocorrências automáticas (Domino/sistema) vem do equipamento e não é editável.
+    const inicioEditavel = !isEditMode || !initialData?.origem || initialData.origem === "MANUAL";
 
     return (
         <div
@@ -120,6 +124,25 @@ function EventoFormModal({
                                     </option>
                                 ))}
                             </select>
+                        </FormField>
+
+                        {/* Input: Início da parada */}
+                        <FormField label="Início da parada" required={inicioEditavel}>
+                            <input
+                                type="datetime-local"
+                                name="detectadoEm"
+                                value={formData.detectadoEm}
+                                onChange={handleChange}
+                                max={dataHoraLocalAgora()}
+                                required={inicioEditavel && !isEditMode}
+                                disabled={loading || !inicioEditavel}
+                                className={inputClass}
+                                title={
+                                    !inicioEditavel
+                                        ? "O horário de ocorrências automáticas vem do equipamento."
+                                        : undefined
+                                }
+                            />
                         </FormField>
 
                         {/* Input: Status (Apenas no Modo Edição) */}
@@ -213,6 +236,9 @@ function criarFormInicial(initialData) {
         tipo: initialData?.tipo || "FALHA_EQUIPAMENTO",
         equipamentoId: initialData?.equipamentoId ? String(initialData.equipamentoId) : "",
         status: initialData?.status || "ABERTA",
+        detectadoEm: initialData
+            ? paraInputDataHora(initialData.detectadoEm)
+            : dataHoraLocalAgora(),
     };
 }
 

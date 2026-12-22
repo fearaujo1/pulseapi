@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Setter
 public class OcorrenciaRequestDTO {
@@ -21,4 +23,11 @@ public class OcorrenciaRequestDTO {
 
     @NotNull(message = "O equipamento é obrigatório.")
     private Long equipamentoId;
+
+    /*
+     * Início da parada informado pelo usuário. Obrigatório no cadastro;
+     * na edição, se omitido, mantém o valor atual. Validado em
+     * InicioParadaValidator.
+     */
+    private LocalDateTime detectadoEm;
 }

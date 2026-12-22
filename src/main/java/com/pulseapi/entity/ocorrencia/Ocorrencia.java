@@ -1,6 +1,7 @@
 package com.pulseapi.entity.ocorrencia;
 
 import com.pulseapi.entity.equipamento.Equipamento;
+import com.pulseapi.entity.usuario.Usuario;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -70,6 +71,14 @@ public class Ocorrencia {
 
     @Column(name = "normalizado_em")
     private LocalDateTime normalizadoEm;
+
+    /*
+     * Usuário que registrou a ocorrência manualmente. Nulo para ocorrências
+     * automáticas e para registros anteriores à criação desta coluna.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "FK_registrado_por_id")
+    private Usuario registradoPor;
 
     @PrePersist
     public void prePersist() {
